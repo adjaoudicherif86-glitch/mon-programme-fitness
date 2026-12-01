@@ -55,6 +55,16 @@ Adresse de l'appli : **https://adjaoudicherif86-glitch.github.io/mon-programme-f
 5. **Branch** : choisis `main`, puis le dossier **`/docs`**, puis **Save**.
 6. Attends 1 à 3 minutes, recharge la page **Settings → Pages** : un cadre affiche « Your site is live at… ». Clique sur le lien.
 
+## Nouveautés V8.3
+
+- Séance : fin automatique. Chaque série validée garde son heure ; une séance oubliée ouverte est enregistrée à l'heure de la dernière série (carte « Séance B finie à 12 h 45 ? » sur l'accueil), avec sa vraie durée. Les anciennes durées aberrantes ne sont plus affichées.
+- Séance : mini-jeu du repos « Range le râtelier » (bouton Mini-jeu dans le minuteur) : range les disques du plus lourd au plus léger avant le GO. Record gardé sur l'appareil.
+- Nutrition : barre de protéines. Chaque tranche de 25 g charge un disque rouge ; barre pleine = objectif atteint (saut de la barre et pluie de disques une fois par jour).
+- Nutrition : une photo = une assiette. Les aliments d'une même photo forment une seule ligne du journal ; un appui ouvre l'assiette pour corriger un aliment, la multiplier, changer de repas ou la supprimer.
+- Poids : pesée du lundi (carte sur l'accueil le lundi matin, ou après 10 jours sans pesée) ; le tour de taille refuse une valeur qui ressemble à ta taille (hauteur) et propose d'effacer les anciennes.
+- Programme : « Ta prochaine séance » : les exercices où le coach te fait monter d'un cran, avec la nouvelle charge.
+- Progrès : « Ton année » en décembre et janvier, un récap en 6 cartes animées (séances, tonnes, records, habitudes, objectif).
+
 ## Nouveautés V8.2
 
 - Accueil : mini-jeux à la place de la barre physique (qui buguait au doigt, surtout avec les haltères), moteur maison sans dépendance :

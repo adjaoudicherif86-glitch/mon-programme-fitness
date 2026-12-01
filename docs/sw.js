@@ -1,17 +1,17 @@
 /* Service worker : rend l'app disponible hors connexion (après une première visite en ligne).
    IMPORTANT : à chaque mise à jour du code, change VERSION ci-dessous. Tes données ne sont pas touchées. */
-const VERSION = "mpf-8.2.0";
+const VERSION = "mpf-8.3.0";
 const SHELL = [
   "./",
   "index.html",
-  "app.css?v=8.0.0",
-  "app.js?v=8.0.0",
-  "config.js?v=8.0.0",
-  "data.js?v=8.0.0",
+  "app.css?v=8.3.0",
+  "app.js?v=8.3.0",
+  "config.js?v=8.3.0",
+  "data.js?v=8.3.0",
   "vendor/supabase-2.117.2.js",
-  "library.json?v=8.0.0",
-  "ciqual.json?v=8.0.0",
-  "anatomy-data.js?v=8.0.0",
+  "library.json?v=8.3.0",
+  "ciqual.json?v=8.3.0",
+  "anatomy-data.js?v=8.3.0",
   "manifest.webmanifest",
   "fonts/barlow-latin-400-normal.woff2",
   "fonts/barlow-latin-500-normal.woff2",
