@@ -55,6 +55,14 @@ Adresse de l'appli : **https://adjaoudicherif86-glitch.github.io/mon-programme-f
 5. **Branch** : choisis `main`, puis le dossier **`/docs`**, puis **Save**.
 6. Attends 1 à 3 minutes, recharge la page **Settings → Pages** : un cadre affiche « Your site is live at… ». Clique sur le lien.
 
+## Nouveautés V10
+
+- **Charte « Filament » sur toute l'appli** : graphite chaud, blanc cassé, titres en Big Shoulders, texte en Inter. L'orange ne sert plus qu'à ce qui progresse (muscles en fusion, records).
+- **Nouveau logo** : FONTE au pochoir, avec sa coulure de métal.
+- **Boutons** : action principale en bloc noir avec un fil incandescent dessous (« Allumer la forge »), action secondaire avec un contour d'acier trempé, sélection en bloc blanc cassé.
+- **Tableaux sans traits** : rangées en relief ; sur l'accueil, la dernière séance devient une carte de chaleur (une case par série, orange plein = record battu).
+- **Barre du bas** sans pastille : un fil incandescent sous l'onglet actif.
+
 ## Nouveautés V9.2
 
 - Accueil en charte « Fonderie » : graphite chaud, blanc cassé, chaleur du métal (de l'ambre à l'orange) réservée à ce qui progresse et au bouton principal ; typo industrielle Big Shoulders (titres, chiffres) et Inter (texte), auto-hébergées.

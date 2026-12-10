@@ -4,7 +4,7 @@
 (() => {
 "use strict";
 
-const APP_VERSION = "9.2.0";
+const APP_VERSION = "10.0.0";
 const KEY = "mpf.v5"; // ne jamais changer : c'est là que sont tes séances sur chaque appareil
 const EX = window.EXERCISES, SES = window.SESSIONS, MUS = window.MUSCLES, CARDIO = window.CARDIO, ANA = window.ANATOMY;
 const EXI = Object.fromEntries(EX.map(e => [e.id, e]));
@@ -238,7 +238,8 @@ const miniBody = e => { const st = partState(e.P, e.S); return `<div class="mini
 
 /* ───────────── Logo FONTE (V8) ─────────────
    Le O est un disque olympique à trois poignées ; une goutte de métal coule de la barre du T. */
-const LOGO = (h = 24, bg = "var(--bg)") => `<svg class="wm" height="${h}" viewBox="-6 -10 482 130" role="img" aria-label="FONTE"><g fill="var(--txt)"><path d="M0 0 H66 V24 H26 V40 H56 V62 H26 V100 H0 Z"/><path fill-rule="evenodd" d="M128 0 a50 50 0 1 1 0 100 a50 50 0 1 1 0 -100 Z M128 38 a12 12 0 1 0 0 24 a12 12 0 1 0 0 -24 Z"/><path d="M190 0 H215 L250 56 V0 H275 V100 H250 L215 44 V100 H190 Z"/><path d="M284 0 H360 V24 H335 V100 H309 V24 H284 Z"/><path d="M370 0 H434 V24 H396 V39 H428 V61 H396 V76 H434 V100 H370 Z"/></g><circle cx="128" cy="50" r="27" fill="none" stroke="${bg}" stroke-width="7" stroke-linecap="round" stroke-dasharray="33 23.5" transform="rotate(-62 128 50)"/><circle cx="128" cy="50" r="6" fill="#FF4D00"/><path d="M352 24 q0 9 5 15 a6.5 6.5 0 1 1 -10 0 q5 -6 5 -15 Z" fill="#FF4D00"/></svg>`;
+/* Logo FONTE au pochoir, avec sa coulure de métal (V10). */
+const LOGO = (h = 24) => `<svg class="wm" height="${h}" viewBox="0 0 112 42" role="img" aria-label="FONTE"><text x="0" y="31" font-family="Big Shoulders Stencil Display" font-weight="800" font-size="37" letter-spacing="1" fill="currentColor">FONTE</text><path d="M24 31 v5 a1.6 1.6 0 0 0 3.2 0 v-5 z" fill="currentColor"/><circle cx="25.6" cy="39.8" r="1.1" fill="currentColor"/></svg>`;
 const DISC = (sz = 86, fill = "#23272B", ring = "var(--bg)", label = "", lc = "#E3E5E2") => `<svg width="${sz}" height="${sz}" viewBox="0 0 100 100" aria-hidden="true"><path fill-rule="evenodd" fill="${fill}" d="M50 2 a48 48 0 1 1 0 96 a48 48 0 1 1 0 -96 Z M50 39 a11 11 0 1 0 0 22 a11 11 0 1 0 0 -22 Z"/><circle cx="50" cy="50" r="26" fill="none" stroke="${ring}" stroke-width="7" stroke-linecap="round" stroke-dasharray="31 23.5" transform="rotate(-62 50 50)"/>${label ? `<text x="50" y="${label.length > 3 ? 55 : 57}" text-anchor="middle" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="${label.length > 3 ? 15 : 20}" fill="${lc}">${label}</text>` : ""}</svg>`;
 
 /* ───────────── Matériel dessiné (V8) : disques, haltères, pile de poids ─────────────
@@ -874,41 +875,42 @@ function vHome() {
   // semaine
   const n3 = Math.min(3, thisWeek.length), wdays = new Set(thisWeek.map(w => (parseDay(w.date).getDay() + 6) % 7)), todayI = (new Date().getDay() + 6) % 7;
   const weekTxt = thisWeek.length >= 3 ? "Semaine bouclée. Les séances en plus comptent pour le volume." : `${3 - thisWeek.length === 1 ? "Une séance" : (3 - thisWeek.length) + " séances"} de plus avant dimanche et la semaine est bouclée.`;
-  // dernière séance : chaque exercice comparé à son meilleur d'avant
+  // dernière séance : carte de chaleur, une case par série (plus c'est chaud, plus c'est près du record ; orange plein = record battu)
   let perf = "";
   if (last) {
-    const ids = Object.keys(last.entries).filter(id => { const e = exOf(id); return e && doneSets(last, id).length && e.type !== "time" && !e.assist; }).slice(0, 7);
-    const pts = ids.map(id => { const e = exOf(id), b = bestOf(id, last); let prev = null; for (const x of live()) { if (x.id === last.id || x.date > last.date) continue; const pb = bestOf(id, x); if (pb && (prev == null || pb.score > prev)) prev = pb.score; }
-      const ratio = prev ? b.score / prev : 1; return { e, b, rec: prev != null && b.score > prev + 1e-9, ratio: Math.max(0.8, Math.min(1.05, ratio)) }; });
-    if (pts.length >= 2) {
-      const n = pts.length, xs = pts.map((_, i) => 30 + i * (330 / (n - 1))), ys = pts.map(p => 215 - (p.ratio - 0.8) / 0.25 * 160);
-      let d = `M ${xs[0]} ${ys[0].toFixed(1)}`;
-      for (let i = 0; i < n - 1; i++) { const x0 = xs[Math.max(0, i - 1)], y0 = ys[Math.max(0, i - 1)], x1 = xs[i], y1 = ys[i], x2 = xs[i + 1], y2 = ys[i + 1], x3 = xs[Math.min(n - 1, i + 2)], y3 = ys[Math.min(n - 1, i + 2)];
-        d += ` C ${(x1 + (x2 - x0) / 6).toFixed(1)} ${(y1 + (y2 - y0) / 6).toFixed(1)} ${(x2 - (x3 - x1) / 6).toFixed(1)} ${(y2 - (y3 - y1) / 6).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`; }
-      const recY = (215 - 0.2 / 0.25 * 160).toFixed(1), nrec = pts.filter(p => p.rec).length;
-      const short = t => { const w = t.split(/\s+/); let o = w[0]; if (o.length < 6 && w[1]) o += " " + w[1]; return o.length > 12 ? o.slice(0, 11) + "…" : o; };
-      perf = `<section class="hsec hperf" data-anim="p"><span class="hk">Dernière séance</span>
+    const ids = Object.keys(last.entries).filter(id => exOf(id) && doneSets(last, id).length).slice(0, 7);
+    const sc = (e, k, r) => e.type === "time" ? r : e.assist ? -k * 1000 + r : e1rm(k, r);
+    let nrec = 0, cell = 0;
+    const rows = ids.map(id => {
+      const e = exOf(id), sets = doneSets(last, id).slice(0, 5);
+      let prev = null; for (const x of live()) { if (x.id === last.id || x.date > last.date) continue; const pb = bestOf(id, x); if (pb && (prev == null || pb.score > prev)) prev = pb.score; }
+      const best = Math.max(...sets.map(t => sc(e, num(t.kg) || 0, num(t.reps))));
+      let recDone = false;
+      const cells = sets.map(t => {
+        const k = num(t.kg) || 0, r = num(t.reps), v = sc(e, k, r);
+        let l;
+        if (prev != null && v > prev + 1e-9 && !recDone && v === best) { l = 5; recDone = true; nrec++; }
+        else if (e.assist) l = 3;
+        else { const ref = prev != null ? prev : best, q = ref > 0 ? v / ref : 1; l = q >= .97 ? 4 : q >= .9 ? 3 : q >= .8 ? 2 : 1; }
+        const big = e.type === "time" ? `${Math.floor(r / 60)}:${pad2(r % 60)}` : k ? fmtKg(k) : "×" + r, small = e.type === "time" || !k ? "" : "×" + r;
+        return `<span class="hc l${l}" style="--d:${(0.15 + cell++ * 0.04).toFixed(2)}s"><b>${esc(big)}</b>${small ? `<small>${small}</small>` : ""}</span>`;
+      }).join("");
+      return `<div class="hr"><span>${esc(e.nom)}</span>${cells}</div>`;
+    }).join("");
+    if (ids.length) perf = `<section class="hsec hperf" data-anim="p"><span class="hk">Dernière séance</span>
         <h2 class="hh">${esc(fmtDay(last.date, { weekday: "long" }).replace(/^./, c => c.toUpperCase()))}, ${esc(sesOf(last.session).nom.replace(/^Séance/, "séance"))}</h2>
-        <p class="hp">${volTxt(wVol(last))}${nrec ? `, ${nrec} record${nrec > 1 ? "s" : ""}` : ""}. Plus la ligne monte, plus tu es près de ton record${nrec ? " (points en fusion : records battus)" : ""}.</p>
-        <a href="#/historique/${last.id}" class="perfsvg" aria-label="Voir la séance">
-        <svg viewBox="0 0 390 268" role="img" aria-label="Chaque exercice de la séance comparé à ton record">
-          <line x1="0" x2="390" y1="${recY}" y2="${recY}" class="prec" stroke-width="1.5" stroke-dasharray="3 6"/>
-          <path class="curve" d="${d}" fill="none" stroke-width="2.5" stroke-linecap="round"/>
-          ${pts.map((p, i) => { const up = i % 2 === 0, x = xs[i], y = ys[i], anchor = i === 0 ? "start" : i === n - 1 ? "end" : "middle", tx = Math.min(380, Math.max(10, x));
-            return `<g class="ppt ${p.rec ? "rec" : ""}" style="--d:${(0.3 + i * 0.2).toFixed(2)}s;transform-origin:${x}px ${y.toFixed(1)}px"><circle cx="${x}" cy="${y.toFixed(1)}" r="${p.rec ? 7 : 5}" stroke-width="2.5"/>
-              <text x="${tx}" y="${(up ? y - 30 : y + 26).toFixed(1)}" text-anchor="${anchor}" class="pv">${esc(setTxt(p.e, { kg: p.b.k, reps: p.b.r }).replace(" kg × ", " × "))}</text>
-              <text x="${tx}" y="${(up ? y - 16 : y + 40).toFixed(1)}" text-anchor="${anchor}" class="pn">${esc(short(p.e.nom))}</text></g>`; }).join("")}
-        </svg></a></section>`;
-    }
+        <p class="hp">${volTxt(wVol(last)).replace(/^./, c => c.toUpperCase())}${nrec ? `, ${nrec} record${nrec > 1 ? "s" : ""} battu${nrec > 1 ? "s" : ""}` : ""}. Une case par série : plus elle est chaude, plus tu es près de ton record.</p>
+        <div class="heatlg" aria-hidden="true"><span>Froid</span><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><i class="l5"></i><span>Record</span></div>
+        <a href="#/historique/${last.id}" class="heat" aria-label="Voir le détail de la séance">${rows}</a></section>`;
   }
   const alerts = coachAlerts().filter(x => x.lvl === "warn");
   return `<div class="hm">
-  <header class="hhead rise" style="--d:0s"><div><span class="hlogo">FONTE</span><span class="hdate">${esc(dateTxt)}</span></div>
+  <header class="hhead rise" style="--d:0s"><div><span class="hlogo">${LOGO(34)}</span><span class="hdate">${esc(dateTxt)}</span></div>
     <a class="hicon" href="#/reglages" aria-label="Réglages et sauvegardes">${I.gear}</a></header>
   ${draft ? `<div class="rise" style="--d:.05s">${draft}</div>` : ""}
   <section class="hbody">
     <h1 class="hh1 rise" style="--d:.08s">Ton corps<br>cette semaine</h1>
-    <div class="forge-glow" aria-hidden="true"></div><div id="bodystage" data-s="${s}"></div>
+    <div id="bodystage" data-s="${s}"></div>
     <div class="hposes rise" style="--d:.16s"><div class="hseg" role="radiogroup" aria-label="Position du corps">${[["air", "En l'air"], ["face", "Face"], ["profil", "Profil"], ["dos", "Dos"]].filter(([k]) => !(HB.flat && k === "profil")).map(([k, l]) => `<button type="button" role="radio" aria-checked="${HB.pose === k}" class="${HB.pose === k ? "on" : ""}" data-act="pose" data-v="${k}">${l}</button>`).join("")}</div>
       <div class="hlegend"><span><i class="fu"></i>En fusion : progresse</span><span><i class="ti"></i>Tiède : stagne</span><span><i class="fr"></i>Froid : à travailler</span></div></div>
   </section>
@@ -919,7 +921,7 @@ function vHome() {
     <p class="hp">${esc(S.focus.replace(/ · /g, ", "))}. ${allEx.length} exercices, environ 55 minutes.</p>
     <div class="hexos">${allEx.map(e => { const ch = formeAdj(coach(e.id), e), k = e.type === "time" ? null : ch && ch.kg != null ? ch.kg : todayKg(e);
       return `<span>${esc(e.nom)}<sup class="${ch && ch.up ? "up" : ""}">${e.type === "time" ? esc(repTxt(e)) : k != null ? fmtKg(k) + " kg" : e.series + " × " + esc(repTxt(e))}</sup></span>`; }).join("")}</div>
-    <div class="hcta"><button class="hgo" data-act="start" data-s="${s}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor"/></svg>Allumer la forge</button>
+    <div class="hcta"><button class="hgo" data-act="start" data-s="${s}">Allumer la forge</button>
       <button class="hbtn" data-act="other-ses">Autre séance</button></div>
     <div class="hquick">
       <label class="hq">${I.camera}<span>Photo du repas</span><input type="file" accept="image/*" id="nu-photo" class="sr"></label>
@@ -3039,7 +3041,7 @@ function render(keepScroll) {
   for (const x of $$("[data-nt]")) x.onchange = () => { const N = notifCfg(); N.times = [...N.times]; N.times[+x.dataset.nt] = x.value; N.times = [...new Set(N.times)].sort(); DB.settings.notif = N; profileTouch(); toast("Heures enregistrées ✓"); render(true); };
   for (const x of $$("[data-nk]")) x.onchange = () => { const N = notifCfg(); N.kinds = { ...N.kinds, [x.dataset.nk]: x.checked }; DB.settings.notif = N; profileTouch(); };
   if (r.name === "set" && r.sub === "rappels" && keepScroll !== true) setTimeout(() => { const n = $("#rappels"); if (n) n.scrollIntoView({ block: "start" }); }, 30);
-  const tc = $('meta[name="theme-color"]'); if (tc) tc.content = r.name === "wk" && DB.draft ? "#23272B" : r.name === "home" ? "#121110" : "#E3E5E2";
+  const tc = $('meta[name="theme-color"]'); if (tc) tc.content = "#121110";
   if (r.name !== "edit" && DB.editBuf) { DB.editBuf = null; save(); }
   clearInterval(clockT);
   if (r.name === "wk" && DB.draft) { const tick = () => { const c = $("#clock"); if (!c) return; const m = Math.floor((Date.now() - new Date(DB.draft.startedAt)) / 60000); c.textContent = m < 60 ? m + " min" : Math.floor(m / 60) + " h " + pad2(m % 60); }; tick(); clockT = setInterval(tick, 20000); }
