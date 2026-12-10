@@ -4,7 +4,7 @@
 (() => {
 "use strict";
 
-const APP_VERSION = "9.0.0";
+const APP_VERSION = "9.1.0";
 const KEY = "mpf.v5"; // ne jamais changer : c'est là que sont tes séances sur chaque appareil
 const EX = window.EXERCISES, SES = window.SESSIONS, MUS = window.MUSCLES, CARDIO = window.CARDIO, ANA = window.ANATOMY;
 const EXI = Object.fromEntries(EX.map(e => [e.id, e]));
@@ -789,7 +789,7 @@ function bodyOpts(s) {
 /* Le corps reste monté entre deux rafraîchissements de l'écran : on déplace son canevas au lieu de le recréer. */
 const HB = { el: null, ctl: null, key: "", loading: null, pose: "air" };
 const HBB = { el: null, ctl: null, key: "", seen: false };
-const V3 = ["vendor/three-0.147.0.min.js?v=", "vendor/SVGLoader-0.147.0.js?v=", "fonte3d.js?v="];
+const V3 = ["vendor/three-0.147.0.min.js?v=", "vendor/SVGLoader-0.147.0.js?v=", "vendor/meshopt_decoder-0.147.0.js?v=", "vendor/GLTFLoader-0.147.0.js?v=", "fonte3d.js?v="];
 function load3D() { if (window.Fonte3D) return Promise.resolve(); if (!HB.loading) HB.loading = V3.reduce((p, u) => p.then(() => loadScript(u + APP_VERSION)), Promise.resolve()).catch(e => { HB.loading = null; throw e; }); return HB.loading; }
 let introShown = false;
 function mountHome() {
@@ -803,7 +803,9 @@ function mountHome() {
     if (!HB.ctl || HB.key !== o.key) {
       if (HB.ctl) HB.ctl.dispose();
       const [c, l] = HB.el.querySelectorAll("canvas");
-      HB.ctl = Fonte3D.body(c, l, { theme: "neon", pose: HB.pose, status: o.status, labels: o.labels, delay: HB.key ? 0 : (intro ? 2.0 : 0.15) });
+      const bo = { theme: "neon", pose: HB.pose, status: o.status, labels: o.labels, delay: HB.key ? 0 : (intro ? 2.0 : 0.15) };
+      // vrai corps 3D ; si le modèle ne se charge pas, on revient au corps en relief (planches)
+      HB.ctl = Fonte3D.body3d(c, l, Object.assign({ url: "models/corps.glb?v=" + APP_VERSION, onError: () => { if (HB.ctl) HB.ctl.dispose(); if (HB.pose === "profil") HB.pose = "air"; HB.ctl = Fonte3D.body(c, l, Object.assign({}, bo, { pose: HB.pose })); HB.flat = true; } }, bo));
       HB.key = o.key;
     } else if (HB.ctl.resume) HB.ctl.resume();
     if (bst) {
@@ -907,7 +909,7 @@ function vHome() {
   <section class="hbody">
     <h1 class="hh1 rise" style="--d:.08s">Ton corps<br>cette semaine</h1>
     <div id="bodystage" data-s="${s}"></div>
-    <div class="hposes rise" style="--d:.16s"><div class="hseg" role="radiogroup" aria-label="Position du corps">${[["air", "En l'air"], ["face", "Face"], ["dos", "Dos"]].map(([k, l]) => `<button type="button" role="radio" aria-checked="${HB.pose === k}" class="${HB.pose === k ? "on" : ""}" data-act="pose" data-v="${k}">${l}</button>`).join("")}</div>
+    <div class="hposes rise" style="--d:.16s"><div class="hseg" role="radiogroup" aria-label="Position du corps">${[["air", "En l'air"], ["face", "Face"], ["profil", "Profil"], ["dos", "Dos"]].filter(([k]) => !(HB.flat && k === "profil")).map(([k, l]) => `<button type="button" role="radio" aria-checked="${HB.pose === k}" class="${HB.pose === k ? "on" : ""}" data-act="pose" data-v="${k}">${l}</button>`).join("")}</div>
       <div class="hlegend"><span><i style="background:#34B27B"></i>Progresse</span><span><i style="background:#E2A23B"></i>Stagne</span><span><i style="background:#DE4B4B"></i>À travailler</span></div></div>
   </section>
   ${alerts.length ? `<a class="hcont halert" href="#/coach"><span><b>Coach, ${alerts.length} alerte${alerts.length > 1 ? "s" : ""}</b><small>${esc(alerts[0].t)}${alerts[0].m ? " : " + esc(alerts[0].m.length > 90 ? alerts[0].m.slice(0, 88) + "…" : alerts[0].m) : ""}</small></span><em>Voir</em></a>` : ""}
@@ -942,7 +944,7 @@ function vHome() {
   </section>
   ${perf}
   ${!notifCfg().on && !DB.settings.notifAsked ? `<div class="hcont nprompt2"><span><b>Rappels</b><small>Trois messages par jour au plus : repas oublié, séance restée ouverte, record à portée.</small></span><a class="hbtn sm" href="#/reglages/rappels">Activer</a><button class="hbtn sm ghost" data-act="notif-later">Plus tard</button></div>` : ""}
-  <p class="hcredit">${ws.length} séance${ws.length > 1 ? "s" : ""} terminée${ws.length > 1 ? "s" : ""} au total. Corps : planches react-native-body-highlighter (MIT).</p>
+  <p class="hcredit">${ws.length} séance${ws.length > 1 ? "s" : ""} terminée${ws.length > 1 ? "s" : ""} au total. Corps 3D : Z-Anatomy (CC BY-SA 4.0), d'après BodyParts3D © DBCLS.</p>
   </div>`;
 }
 /* Animations à l'entrée dans le champ (arc du poids, courbe de la dernière séance). */

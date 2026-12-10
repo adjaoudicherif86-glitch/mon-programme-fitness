@@ -55,6 +55,10 @@ Adresse de l'appli : **https://adjaoudicherif86-glitch.github.io/mon-programme-f
 5. **Branch** : choisis `main`, puis le dossier **`/docs`**, puis **Save**.
 6. Attends 1 à 3 minutes, recharge la page **Settings → Pages** : un cadre affiche « Your site is live at… ». Clique sur le lien.
 
+## Nouveautés V9.1
+
+- Le corps de l'accueil est maintenant en vraie 3D : peau en verre et muscles superficiels du modèle libre Z-Anatomy, qu'on fait tourner à 360° au doigt. Positions En l'air, Face, Profil, Dos. Si le modèle ne se charge pas, l'appli revient au corps en relief.
+
 ## Nouveautés V9 (nouvel accueil)
 
 - Nouvelle charte de l'accueil : fond nuit, typographies Unbounded (titres, chiffres) et Inter (texte), auto-hébergées. Les autres onglets suivront.
@@ -183,6 +187,7 @@ supabase/
 
 - **Bibliothèque** : noms traduits en français (95 à la main, les autres par règles automatiques ; le nom anglais d'origine est toujours affiché), instructions d'origine en anglais. Les grandes photos sont chargées depuis le dépôt free-exercise-db puis gardées pour le hors-ligne.
 - **Photos des exercices** : [free-exercise-db](https://github.com/yuhonas/free-exercise-db), base dédiée au domaine public (licence Unlicense), converties en noir et blanc. Le dépôt ne documente pas le photographe d'origine ; si un ayant droit se manifeste, les photos seront remplacées.
+- **Corps 3D de l'accueil** : adaptation de [Z-Anatomy](https://github.com/Z-Anatomy/Models-of-human-anatomy) (CC BY-SA 4.0), d'après BodyParts3D © DBCLS, préparée par Svitylo 3D Anatomy Atlas ; détails et licence dans `docs/models/LICENCE-corps.md`. Affichage : three.js (MIT).
 - **Planches anatomiques** : tracés de [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter), licence MIT © 2022 ELABBASSI Hicham, découpés par muscle et recolorés.
 - **Synchronisation** : [supabase-js](https://github.com/supabase/supabase-js), licence MIT.
 - **Aliments** : table de composition nutritionnelle Ciqual 2025, Anses (Licence Ouverte / Etalab 2.0) ; produits emballés : Open Food Facts (ODbL) ; lecture des codes-barres : ZXing (licence Apache 2.0).

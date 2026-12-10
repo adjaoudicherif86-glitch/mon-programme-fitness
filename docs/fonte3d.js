@@ -7,7 +7,7 @@
   var THEMES = {
     atelier: { core: "#0E0E10", skinPart: "#1C1C20", muscle: "#2E2F35", rim: "#9DB4C8", rim2: "#C9D6E2", halo: "#9DB4C8", haloAmt: 1, key: 1.7, rimI: 2.6, amb: 0.12, shadow: "rgba(0,0,0,.6)", text: "#ECE9E4", mute: "#8A857E", line: "rgba(236,233,228,.35)", font: "Archivo" },
     craie: { core: "#B9B3A9", skinPart: "#CFCAC1", muscle: "#A9A39A", rim: "#FFFFFF", rim2: "#FFFFFF", halo: "#FFFFFF", haloAmt: 0.6, key: 1.4, rimI: 1.2, amb: 0.35, exposure: 1.0, shadow: "rgba(40,36,30,.28)", text: "#111111", mute: "#6B6862", line: "rgba(17,17,17,.35)", font: "Schibsted Grotesk" },
-    neon: { glass: true, glassCore: "#55658A", glassMuscle: "#8C86A6", rim: "#B4C9E6", rim2: "#9C8CD8", halo: "#6E62C8", haloAmt: 1.1, key: 1.5, rimI: 2.6, amb: 0.22, shadow: "rgba(139,92,246,.4)", text: "#F2F3F7", mute: "#8C90A8", line: "rgba(242,243,247,.3)", font: "Unbounded" }
+    neon: { glass: true, muscle3d: "#5E6178", glassCore: "#55658A", glassMuscle: "#8C86A6", rim: "#B4C9E6", rim2: "#9C8CD8", halo: "#6E62C8", haloAmt: 1.1, key: 1.5, rimI: 2.6, amb: 0.22, shadow: "rgba(139,92,246,.4)", text: "#F2F3F7", mute: "#8C90A8", line: "rgba(242,243,247,.3)", font: "Unbounded" }
   };
   var reduce = function () { return window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; };
 
@@ -193,6 +193,149 @@
     };
   }
 
+  /* ───────────── Le corps en vraie 3D (V9.1) ─────────────
+     Modèle Z-Anatomy (CC BY-SA 4.0, BodyParts3D © DBCLS), adapté par Svitylo 3D Anatomy Atlas, réduit pour FONTE :
+     une peau en verre et les muscles superficiels, regroupés par zone et par côté (nœuds « chest_l », « quads_r »…).
+     Le muscle travaillé prend sa couleur en entier ; on le fait tourner à 360° au doigt. */
+  var GLB_CACHE = {};
+  function loadGLB(url) {
+    if (!GLB_CACHE[url]) GLB_CACHE[url] = new Promise(function (ok, ko) {
+      var L = new T.GLTFLoader(); if (window.MeshoptDecoder) L.setMeshoptDecoder(window.MeshoptDecoder);
+      L.load(url, function (g) { ok(g); }, undefined, function (e) { delete GLB_CACHE[url]; ko(e); });
+    });
+    return GLB_CACHE[url];
+  }
+  function glassMat(th) {
+    return new T.ShaderMaterial({
+      uniforms: { uTint: { value: new T.Color(th.glassCore).convertSRGBToLinear() }, uRim: { value: new T.Color(th.rim).convertSRGBToLinear() }, uRim2: { value: new T.Color(th.rim2 || th.rim).convertSRGBToLinear() }, uA: { value: 0 } },
+      vertexShader: "varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); vY=position.y; gl_Position=projectionMatrix*mv; }",
+      fragmentShader: "uniform vec3 uTint; uniform vec3 uRim; uniform vec3 uRim2; uniform float uA; varying vec3 vN; varying vec3 vV; varying float vY;" +
+        "void main(){ float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),2.2); vec3 rim=mix(uRim2,uRim,smoothstep(0.2,1.6,vY));" +
+        " vec3 c=uTint*0.35+rim*f*1.25; float a=(0.06+0.62*f)*uA; gl_FragColor=vec4(c*a,a); }",
+      transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, side: T.DoubleSide
+    });
+  }
+  function body3d(canvas, overlay, opts) {
+    opts = opts || {};
+    var th = THEMES[opts.theme] || THEMES.neon, status = opts.status || {};
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var W = canvas.clientWidth || 360, H = canvas.clientHeight || 460;
+    var r = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, premultipliedAlpha: true });
+    r.setPixelRatio(dpr); r.setSize(W, H, false); r.outputEncoding = T.sRGBEncoding;
+    var scene = new T.Scene();
+    var cam = new T.PerspectiveCamera(23, W / H, 0.1, 40); cam.position.set(0, 0.93, 4.55); cam.lookAt(0, 0.9, 0);
+    var key = new T.DirectionalLight(0xffffff, 1.5); key.position.set(-1.4, 2.6, 2.6); scene.add(key);
+    var fill = new T.DirectionalLight(0xffffff, 0.45); fill.position.set(2, 0.6, 2.2); scene.add(fill);
+    var rimL = new T.DirectionalLight(th.rim, 1.6); rimL.position.set(-2.5, 1.5, -2.2); scene.add(rimL);
+    var rimR = new T.DirectionalLight(th.rim2 || th.rim, 1.6); rimR.position.set(2.5, 1.2, -2.2); scene.add(rimR);
+    scene.add(new T.HemisphereLight(0xC8D2E8, 0x1a1a24, 0.55));
+    var lin = function (c) { return new T.Color(c).convertSRGBToLinear(); };
+    var neutral = new T.MeshStandardMaterial({ color: lin(th.muscle3d || "#5E6178"), roughness: 0.55, metalness: 0.02 });
+    var stMat = {}; ["up", "flat", "low"].forEach(function (k) { stMat[k] = new T.MeshStandardMaterial({ color: lin(STATUS[k]), emissive: lin(STATUS[k]), emissiveIntensity: 0.12, roughness: 0.5, metalness: 0.02 }); });
+    var glass = glassMat(th);
+    var spinner = new T.Group(); scene.add(spinner);
+    var fig = new T.Group(); spinner.add(fig);
+    var anchors = [], ready = false, failed = null;
+    // halo derrière le corps
+    var hc = document.createElement("canvas"); hc.width = hc.height = 256; var hg = hc.getContext("2d");
+    var grd = hg.createRadialGradient(128, 128, 0, 128, 128, 128); grd.addColorStop(0, th.halo); grd.addColorStop(0.4, th.halo + "55"); grd.addColorStop(1, th.halo + "00");
+    hg.fillStyle = grd; hg.fillRect(0, 0, 256, 256);
+    var halo = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(hc), transparent: true, opacity: 0, depthWrite: false }));
+    halo.scale.set(2.4, 3.1, 1); halo.position.set(0, 0.95, -1.2); scene.add(halo);
+    loadGLB(opts.url).then(function (g) {
+      var root = g.scene.clone(true); fig.add(root); root.updateMatrixWorld(true);
+      var c = new T.Vector3(), box = new T.Box3();
+      root.traverse(function (o) {
+        if (!o.isMesh) return; var nm = o.name || (o.parent && o.parent.name) || "", k = nm.replace(/_[lrc]$/, "");
+        if (k === "skin") { o.material = glass; o.renderOrder = 10; return; }
+        o.material = status[k] ? stMat[status[k]] : neutral;
+        if (k !== "other") {
+          box.setFromObject(o); box.getCenter(c); var loc = root.worldToLocal(c.clone());
+          // direction vers l'extérieur : normale moyenne du muscle (sert à savoir s'il est tourné vers toi)
+          var na = o.geometry.attributes.normal, avg = new T.Vector3(), tmp = new T.Vector3(), step = Math.max(1, Math.floor(na.count / 400));
+          for (var i = 0; i < na.count; i += step) avg.add(tmp.fromBufferAttribute(na, i));
+          avg.transformDirection(o.matrixWorld); if (avg.lengthSq() < 1e-6) avg.set(loc.x, 0, loc.z - 0.05);
+          anchors.push({ grp: k, local: loc, out: avg.normalize() });
+        }
+      });
+      // pour une zone formée de plusieurs morceaux éloignés (ex. trapèzes), on garde le centre de chaque côté
+      ready = true;
+    }).catch(function (e) { failed = e; if (opts.onError) opts.onError(e); });
+
+    var POSES = { air: { ry: 0.32, y: 0.07, bob: 1 }, face: { ry: 0.18, y: 0, bob: 0 }, profil: { ry: Math.PI / 2 - 0.15, y: 0, bob: 0 }, dos: { ry: Math.PI + 0.18, y: 0, bob: 0 } };
+    var tgt = Object.assign({}, POSES[opts.pose] || POSES.air), cur = { ry: tgt.ry - 1.4, y: tgt.y, bob: tgt.bob };
+    var spin = 0, vel = 0, drag = null, t0 = performance.now(), revealAt = opts.delay == null ? 0.2 : opts.delay, reveal = 0, readyAt = null;
+    var ctx = overlay ? overlay.getContext("2d") : null;
+    if (overlay) { overlay.width = W * dpr; overlay.height = H * dpr; ctx.scale(dpr, dpr); }
+    var labels = opts.labels || [], shown = {}, v = new T.Vector3(), q = new T.Quaternion();
+    function proj(p) { var a = p.clone().project(cam); return { x: (a.x + 1) / 2 * W, y: (1 - a.y) / 2 * H }; }
+    function drawOverlay(alpha, lift) {
+      if (!ctx) return; ctx.clearRect(0, 0, W, H);
+      var f = proj(new T.Vector3(0, 0, 0)), rad = Math.max(40, 110 - lift * 300);
+      var gs = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, rad); gs.addColorStop(0, th.shadow || "rgba(0,0,0,.5)"); gs.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.save(); ctx.globalAlpha = Math.min(1, reveal * 1.5); ctx.translate(f.x, f.y); ctx.scale(1, 0.2); ctx.translate(-f.x, -f.y); ctx.fillStyle = gs; ctx.beginPath(); ctx.arc(f.x, f.y, rad, 0, 7); ctx.fill(); ctx.restore();
+      if (alpha <= 0.01 || !ready) return;
+      var camDir = new T.Vector3(), items = [], wq = fig.getWorldQuaternion(q);
+      labels.forEach(function (lb) {
+        var best = null, bd = -2;
+        anchors.forEach(function (a) { if (a.grp !== lb.id) return; fig.localToWorld(v.copy(a.local)); var o = a.out.clone().applyQuaternion(wq);
+          camDir.copy(cam.position).sub(v).normalize(); var d = o.dot(camDir), pr = proj(v);
+          if (d > bd + 0.02 || (Math.abs(d - bd) <= 0.02 && best && Math.abs(pr.x - W / 2) > Math.abs(best.x - W / 2))) { bd = d; best = pr; } });
+        var target = best && bd > 0.35 ? 1 : 0; shown[lb.id] = (shown[lb.id] || 0) + (target - (shown[lb.id] || 0)) * 0.14;
+        var a = alpha * shown[lb.id]; if (!best || a < 0.02) return;
+        items.push({ lb: lb, p: best, a: a, side: best.x > W / 2 ? 1 : -1, ty: best.y });
+      });
+      [1, -1].forEach(function (sd) {
+        var L = items.filter(function (it) { return it.side === sd; }).sort(function (x, y) { return x.ty - y.ty; });
+        for (var i = 1; i < L.length; i++) if (L[i].ty - L[i - 1].ty < 46) L[i].ty = L[i - 1].ty + 46;
+        var over = L.length ? L[L.length - 1].ty - (H - 30) : 0; if (over > 0) L.forEach(function (it) { it.ty -= over; });
+      });
+      items.forEach(function (it) {
+        var lb = it.lb, best = it.p, a = it.a, sd = it.side, tx = sd > 0 ? W - 6 : 6, ty = it.ty, col = STATUS[status[lb.id] || "flat"];
+        ctx.globalAlpha = a; ctx.strokeStyle = th.line; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(best.x, best.y); ctx.lineTo(best.x + sd * 14 * a, ty); ctx.lineTo(tx - sd * (1 - a) * 30, ty); ctx.stroke();
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(best.x, best.y, 2.6, 0, 7); ctx.fill();
+        ctx.textAlign = sd > 0 ? "right" : "left"; ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = th.text; ctx.font = (th.numW || 600) + " 17px '" + th.font + "', sans-serif"; ctx.fillText(lb.v, tx, ty - 5);
+        if (lb.d) { var w1 = ctx.measureText(lb.v).width; ctx.fillStyle = col; ctx.font = "600 11px Inter, sans-serif"; ctx.fillText(lb.d, sd > 0 ? tx - w1 - 6 : tx + w1 + 6, ty - 6); }
+        ctx.textBaseline = "top"; ctx.fillStyle = th.mute; ctx.font = "500 11px Inter, sans-serif"; ctx.fillText(lb.n, tx, ty + 4);
+        ctx.globalAlpha = 1;
+      });
+    }
+    var raf = 0, alive = true;
+    function ease(x) { return 1 - Math.pow(1 - x, 3); }
+    function frame(now) {
+      if (!alive) return; raf = requestAnimationFrame(frame);
+      var t = (now - t0) / 1000, rm = reduce(), k = rm ? 1 : 0.06;
+      if (ready && readyAt == null) readyAt = t;
+      cur.y += (tgt.y - cur.y) * k; cur.bob += (tgt.bob - cur.bob) * k; cur.ry += (tgt.ry - cur.ry) * (rm ? 1 : 0.05);
+      if (!drag) { spin += vel; vel *= 0.93; }
+      reveal = !ready ? 0 : rm ? 1 : Math.max(0, Math.min(1, (t - Math.max(revealAt, readyAt)) / 1.6));
+      var e = ease(reveal), bob = rm ? 0 : Math.sin(t * 1.15) * 0.028 * cur.bob;
+      spinner.rotation.y = cur.ry + spin + (rm || drag ? 0 : Math.sin(t * 0.45) * 0.05 * (0.4 + cur.bob));
+      spinner.position.y = cur.y + bob - (1 - e) * 0.2; spinner.rotation.z = rm ? 0 : Math.sin(t * 0.8) * 0.01 * cur.bob;
+      fig.scale.setScalar(0.95 + 0.05 * e);
+      glass.uniforms.uA.value = e;
+      neutral.opacity = 1; [neutral, stMat.up, stMat.flat, stMat.low].forEach(function (m) { m.transparent = e < 1; m.opacity = Math.min(1, e * 1.4); });
+      ["up", "flat", "low"].forEach(function (s, i) { stMat[s].emissiveIntensity = 0.1 + (rm ? 0 : 0.06 * Math.sin(t * 2.2 + i)); });
+      halo.material.opacity = e * (0.2 + 0.05 * Math.sin(t * 1.3)) * (th.haloAmt || 1);
+      r.render(scene, cam);
+      drawOverlay(Math.max(0, (reveal - 0.6) / 0.4), Math.max(0, cur.y + bob));
+    }
+    raf = requestAnimationFrame(frame);
+    canvas.style.touchAction = "pan-y";
+    canvas.addEventListener("pointerdown", function (e) { drag = { lx: e.clientX }; vel = 0; try { canvas.setPointerCapture(e.pointerId); } catch (x) {} });
+    canvas.addEventListener("pointermove", function (e) { if (!drag) return; var d = (e.clientX - drag.lx) / 85; spin += d; vel = d; drag.lx = e.clientX; });
+    var stop = function () { drag = null; }; canvas.addEventListener("pointerup", stop); canvas.addEventListener("pointercancel", stop);
+    return {
+      pause: function () { cancelAnimationFrame(raf); raf = 0; },
+      resume: function () { if (!raf && alive) raf = requestAnimationFrame(frame); },
+      setPose: function (p) { var P = POSES[p] || POSES.air, now = cur.ry + spin, base = Math.round((now - P.ry) / (2 * Math.PI)) * 2 * Math.PI; cur.ry = now; spin = 0; vel = 0; tgt = Object.assign({}, P, { ry: P.ry + base }); },
+      replay: function (d) { revealAt = (performance.now() - t0) / 1000 + (d || 0); readyAt = null; },
+      dispose: function () { alive = false; cancelAnimationFrame(raf); r.dispose(); }
+    };
+  }
+
   /* ───────────── Les haltères ───────────── */
   function envFor(r, light) {
     var pm = new T.PMREMGenerator(r), s = new T.Scene();
@@ -278,5 +421,5 @@
     return { pause: function () { cancelAnimationFrame(raf); raf = 0; }, resume: function () { if (!raf && alive) raf = requestAnimationFrame(frame); }, dispose: function () { alive = false; cancelAnimationFrame(raf); r.dispose(); } };
   }
 
-  window.Fonte3D = { body: body, bells: bells, STATUS: STATUS };
+  window.Fonte3D = { body: body, body3d: body3d, bells: bells, STATUS: STATUS };
 })();
