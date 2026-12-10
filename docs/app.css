@@ -1328,3 +1328,45 @@ body[data-tab=home] .sheet{background:#1C1A18;color:#EDE6DC}
 @media (prefers-reduced-motion:reduce){
   :root body .btn.pri::after,:root body .hgo::after,:root body .nav a.on::after,:root body .top h1::after,:root body .rest-box .rbar,:root body .btn.sec{animation:none}
 }
+
+/* ═══════════════ V10.1 · Fond noir simple et vrais contours ═══════════════
+   Plus de grain (il faisait un brouillard gris) : fond noir pur. Chaque bloc a un contour blanc fin,
+   les boutons un contour net ; les sélections en blanc cassé gardent un liseré noir à l'intérieur. */
+:root,:root body,:root body.dark,:root body[data-tab]{--bg:#000;--s1:#0E0D0C;--s2:#141312;--s3:#1F1D1B;--line:rgba(237,230,220,.14);--line2:rgba(237,230,220,.26);--edge:rgba(237,230,220,.2);--edge2:rgba(237,230,220,.4)}
+html,:root body,:root body[data-tab],:root body[data-tab=home]{background:#000}
+/* blocs */
+:root body .card,:root body .tile,:root body .qres,:root body .alert,:root body .protbar,:root body .water,:root body .weekwrap,:root body .uchip,:root body .quick .q,:root body .hcont,:root body .hq,:root body .hero.kcal,
+:root body .idea,:root body .month,:root body .nextplan,:root body .yearcard,:root body .note-box,:root body .coach,:root body .msg.ai,:root body .rackg,:root body .stale-in,:root body .lag,:root body .hm .weigh,:root body .weigh{background:#0E0D0C;border:1px solid var(--edge)}
+:root body .kv div{background:#0E0D0C;border:1px solid var(--edge)}
+:root body .coach.up,:root body .stale-in,:root body .lag{background:#1A0F0A;border-color:rgba(255,179,71,.35)}
+:root body .hcont.halert{border-color:rgba(224,112,42,.55)}
+:root body .sheet{background:#0E0D0C;border-top:1px solid var(--edge2)}
+:root body .toast{border:1px solid #000;box-shadow:0 0 0 1px var(--edge2)}
+:root body .rest-box{background:#000;border:1.5px solid var(--edge2)}
+:root body .hx td,:root body .mini-t td{background:#141312}
+:root body .pr:nth-child(odd),:root body .reclist li:nth-child(odd){background:#141312}
+:root body .wk-head{background:rgba(0,0,0,.94);border-bottom:1px solid var(--edge)}
+/* boutons */
+:root body .btn.pri,:root body .hgo,:root body .st-slide .btn.pri,:root body .stale-in .btn.pri{background:#000;border:1.5px solid #EDE6DC;color:#EDE6DC}
+:root body .btn.sec,:root body .st-slide .btn.sec{background:linear-gradient(#000,#000) padding-box,var(--temper) border-box;background-size:100% 100%,200% 100%}
+:root body .btn.ghost,:root body .hbtn,:root body .iconbtn,:root body .back,:root body .hicon,:root body .addbtn,:root body .chip,:root body .wex .tools button,:root body .forgotbtn,:root body .dayskip,:root body .sbadge{background:#0E0D0C;border:1px solid var(--edge2)}
+:root body .hbtn.ghost{border-color:transparent;background:transparent}
+:root body .rest-box button{border:1px solid var(--edge2)}
+/* sélections : bloc blanc cassé avec liseré noir intérieur */
+:root body .chip.on,:root body .addbtn:first-child,:root body .rest-box button.k,:root body .yearcard em,:root body .rk-again{background:#EDE6DC;color:#000;border:1px solid #EDE6DC;box-shadow:inset 0 0 0 2px #000}
+:root body .seg,:root body .hseg{background:#000;border:1px solid var(--edge2);box-shadow:none}
+:root body .seg button.on,:root body .hseg button.on{background:#EDE6DC;color:#000;box-shadow:inset 0 0 0 2px #000}
+:root body .nav a.go .pill{background:#EDE6DC;color:#000;box-shadow:inset 0 0 0 2px #000,0 0 0 1px #EDE6DC}
+/* forme du jour : chaque choix a son anneau visible */
+:root body .hforme .fo{background:#0E0D0C;border:1px solid var(--edge2);box-sizing:border-box}
+:root body .hforme button.on .fo{border-color:var(--fc)}
+/* champs */
+:root body .field input,:root body .field select,:root body .sel,:root body .pk-head input,:root body .ask textarea,:root body .wex textarea,:root body .field textarea,:root body .pitem input,:root body .multin input,:root body .srow input{background:#000;border:1.5px solid var(--edge2)}
+:root body .srow.done{background:#141312;box-shadow:inset 0 0 0 1px var(--edge)}
+:root body .srow.done input{background:#1F1D1B}
+/* barre du bas */
+:root body .nav{background:linear-gradient(rgba(0,0,0,0),#000 38%)}
+/* cases de chaleur : liseré noir pour les détacher */
+.hc{box-shadow:inset 0 0 0 1px rgba(0,0,0,.55)}
+.hc.l5{box-shadow:inset 0 0 0 1px rgba(0,0,0,.55),0 0 14px rgba(255,150,50,.45)}
+:root body .intro{background:#000}
