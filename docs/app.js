@@ -4,7 +4,7 @@
 (() => {
 "use strict";
 
-const APP_VERSION = "9.1.0";
+const APP_VERSION = "9.2.0";
 const KEY = "mpf.v5"; // ne jamais changer : c'est là que sont tes séances sur chaque appareil
 const EX = window.EXERCISES, SES = window.SESSIONS, MUS = window.MUSCLES, CARDIO = window.CARDIO, ANA = window.ANATOMY;
 const EXI = Object.fromEntries(EX.map(e => [e.id, e]));
@@ -803,16 +803,16 @@ function mountHome() {
     if (!HB.ctl || HB.key !== o.key) {
       if (HB.ctl) HB.ctl.dispose();
       const [c, l] = HB.el.querySelectorAll("canvas");
-      const bo = { theme: "neon", pose: HB.pose, status: o.status, labels: o.labels, delay: HB.key ? 0 : (intro ? 2.0 : 0.15) };
+      const bo = { theme: "fonderie", pose: HB.pose, status: o.status, labels: o.labels, delay: HB.key ? 0 : (intro ? 2.0 : 0.15) };
       // vrai corps 3D ; si le modèle ne se charge pas, on revient au corps en relief (planches)
-      HB.ctl = Fonte3D.body3d(c, l, Object.assign({ url: "models/corps.glb?v=" + APP_VERSION, onError: () => { if (HB.ctl) HB.ctl.dispose(); if (HB.pose === "profil") HB.pose = "air"; HB.ctl = Fonte3D.body(c, l, Object.assign({}, bo, { pose: HB.pose })); HB.flat = true; } }, bo));
+      HB.ctl = Fonte3D.body3d(c, l, Object.assign({ url: "models/corps.glb?v=" + APP_VERSION, onError: () => { if (HB.ctl) HB.ctl.dispose(); if (HB.pose === "profil") HB.pose = "air"; HB.ctl = Fonte3D.body(c, l, Object.assign({}, bo, { theme: "atelier", pose: HB.pose })); HB.flat = true; } }, bo));
       HB.key = o.key;
     } else if (HB.ctl.resume) HB.ctl.resume();
     if (bst) {
       const done = +bst.dataset.done;
       if (!HBB.el) { HBB.el = document.createElement("canvas"); HBB.el.className = "bells"; HBB.el.setAttribute("aria-label", "Un haltère posé au sol pour chaque séance faite cette semaine"); }
       bst.appendChild(HBB.el);
-      const go = () => { if (HBB.ctl && HBB.key === String(done)) { HBB.ctl.resume && HBB.ctl.resume(); return; } if (HBB.ctl) HBB.ctl.dispose(); HBB.ctl = Fonte3D.bells(HBB.el, { theme: "neon", count: 3, done }); HBB.key = String(done); };
+      const go = () => { if (HBB.ctl && HBB.key === String(done)) { HBB.ctl.resume && HBB.ctl.resume(); return; } if (HBB.ctl) HBB.ctl.dispose(); HBB.ctl = Fonte3D.bells(HBB.el, { theme: "atelier", count: 3, done }); HBB.key = String(done); };
       if (HBB.seen || !("IntersectionObserver" in window)) go();
       else { const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { io.disconnect(); HBB.seen = true; go(); } }, { threshold: 0.4 }); io.observe(bst); }
     }
@@ -824,7 +824,7 @@ function introFx() {
   if (introShown || calm()) { introShown = true; return; }
   introShown = "now";
   const d = document.createElement("div"); d.className = "intro"; d.setAttribute("aria-hidden", "true");
-  d.innerHTML = `<div class="iw"><span class="il" style="--d:.05s">F</span><span class="iplate"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="15"/><circle cx="50" cy="50" r="25" fill="none" stroke="currentColor" stroke-width="3" opacity=".35"/><circle cx="50" cy="50" r="8" fill="currentColor"/></svg></span><span class="il" style="--d:.18s">N</span><span class="il" style="--d:.26s">T</span><span class="il" style="--d:.34s">E</span><i class="isweep"></i></div><i class="iline"></i><span class="il isub" style="--d:.55s">Soulève, note, progresse.</span>`;
+  d.innerHTML = `<div class="iw"><span class="molten"><span class="il" style="--d:.05s">F</span><span class="iplate"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="15"/><circle cx="50" cy="50" r="25" fill="none" stroke="currentColor" stroke-width="3" opacity=".35"/><circle cx="50" cy="50" r="8" fill="currentColor"/></svg></span><span class="il" style="--d:.18s">N</span><span class="il" style="--d:.26s">T</span><span class="il" style="--d:.34s">E</span></span><i class="isweep"></i></div><i class="iline"></i><span class="il isub" style="--d:.55s">Soulève, note, progresse.</span>`;
   document.body.appendChild(d); document.body.classList.add("intro-on"); setTimeout(() => { d.remove(); document.body.classList.remove("intro-on"); }, 2800);
 }
 /* Forme du jour : contour lumineux autour de l'écran, gris d'abord puis la couleur de la forme. */
@@ -881,17 +881,17 @@ function vHome() {
     const pts = ids.map(id => { const e = exOf(id), b = bestOf(id, last); let prev = null; for (const x of live()) { if (x.id === last.id || x.date > last.date) continue; const pb = bestOf(id, x); if (pb && (prev == null || pb.score > prev)) prev = pb.score; }
       const ratio = prev ? b.score / prev : 1; return { e, b, rec: prev != null && b.score > prev + 1e-9, ratio: Math.max(0.8, Math.min(1.05, ratio)) }; });
     if (pts.length >= 2) {
-      const n = pts.length, xs = pts.map((_, i) => 30 + i * (330 / (n - 1))), ys = pts.map(p => 200 - (p.ratio - 0.8) / 0.25 * 160);
+      const n = pts.length, xs = pts.map((_, i) => 30 + i * (330 / (n - 1))), ys = pts.map(p => 215 - (p.ratio - 0.8) / 0.25 * 160);
       let d = `M ${xs[0]} ${ys[0].toFixed(1)}`;
       for (let i = 0; i < n - 1; i++) { const x0 = xs[Math.max(0, i - 1)], y0 = ys[Math.max(0, i - 1)], x1 = xs[i], y1 = ys[i], x2 = xs[i + 1], y2 = ys[i + 1], x3 = xs[Math.min(n - 1, i + 2)], y3 = ys[Math.min(n - 1, i + 2)];
         d += ` C ${(x1 + (x2 - x0) / 6).toFixed(1)} ${(y1 + (y2 - y0) / 6).toFixed(1)} ${(x2 - (x3 - x1) / 6).toFixed(1)} ${(y2 - (y3 - y1) / 6).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`; }
-      const recY = (200 - 0.2 / 0.25 * 160).toFixed(1), nrec = pts.filter(p => p.rec).length;
+      const recY = (215 - 0.2 / 0.25 * 160).toFixed(1), nrec = pts.filter(p => p.rec).length;
       const short = t => { const w = t.split(/\s+/); let o = w[0]; if (o.length < 6 && w[1]) o += " " + w[1]; return o.length > 12 ? o.slice(0, 11) + "…" : o; };
       perf = `<section class="hsec hperf" data-anim="p"><span class="hk">Dernière séance</span>
         <h2 class="hh">${esc(fmtDay(last.date, { weekday: "long" }).replace(/^./, c => c.toUpperCase()))}, ${esc(sesOf(last.session).nom.replace(/^Séance/, "séance"))}</h2>
-        <p class="hp">${volTxt(wVol(last))}${nrec ? `, ${nrec} record${nrec > 1 ? "s" : ""}` : ""}. Plus la ligne monte, plus tu es près de ton record${nrec ? " (points verts : records battus)" : ""}.</p>
+        <p class="hp">${volTxt(wVol(last))}${nrec ? `, ${nrec} record${nrec > 1 ? "s" : ""}` : ""}. Plus la ligne monte, plus tu es près de ton record${nrec ? " (points en fusion : records battus)" : ""}.</p>
         <a href="#/historique/${last.id}" class="perfsvg" aria-label="Voir la séance">
-        <svg viewBox="0 0 390 250" role="img" aria-label="Chaque exercice de la séance comparé à ton record">
+        <svg viewBox="0 0 390 268" role="img" aria-label="Chaque exercice de la séance comparé à ton record">
           <line x1="0" x2="390" y1="${recY}" y2="${recY}" class="prec" stroke-width="1.5" stroke-dasharray="3 6"/>
           <path class="curve" d="${d}" fill="none" stroke-width="2.5" stroke-linecap="round"/>
           ${pts.map((p, i) => { const up = i % 2 === 0, x = xs[i], y = ys[i], anchor = i === 0 ? "start" : i === n - 1 ? "end" : "middle", tx = Math.min(380, Math.max(10, x));
@@ -908,18 +908,18 @@ function vHome() {
   ${draft ? `<div class="rise" style="--d:.05s">${draft}</div>` : ""}
   <section class="hbody">
     <h1 class="hh1 rise" style="--d:.08s">Ton corps<br>cette semaine</h1>
-    <div id="bodystage" data-s="${s}"></div>
+    <div class="forge-glow" aria-hidden="true"></div><div id="bodystage" data-s="${s}"></div>
     <div class="hposes rise" style="--d:.16s"><div class="hseg" role="radiogroup" aria-label="Position du corps">${[["air", "En l'air"], ["face", "Face"], ["profil", "Profil"], ["dos", "Dos"]].filter(([k]) => !(HB.flat && k === "profil")).map(([k, l]) => `<button type="button" role="radio" aria-checked="${HB.pose === k}" class="${HB.pose === k ? "on" : ""}" data-act="pose" data-v="${k}">${l}</button>`).join("")}</div>
-      <div class="hlegend"><span><i style="background:#34B27B"></i>Progresse</span><span><i style="background:#E2A23B"></i>Stagne</span><span><i style="background:#DE4B4B"></i>À travailler</span></div></div>
+      <div class="hlegend"><span><i class="fu"></i>En fusion : progresse</span><span><i class="ti"></i>Tiède : stagne</span><span><i class="fr"></i>Froid : à travailler</span></div></div>
   </section>
   ${alerts.length ? `<a class="hcont halert" href="#/coach"><span><b>Coach, ${alerts.length} alerte${alerts.length > 1 ? "s" : ""}</b><small>${esc(alerts[0].t)}${alerts[0].m ? " : " + esc(alerts[0].m.length > 90 ? alerts[0].m.slice(0, 88) + "…" : alerts[0].m) : ""}</small></span><em>Voir</em></a>` : ""}
   <section class="hsec">
-    <span class="hk">${evening ? "Ce soir" : "Aujourd'hui"}</span>
+    <span class="hk">${evening ? "Ce soir" : "Aujourd'hui"} à la forge</span>
     <h2 class="hbigt">Séance ${s}</h2>
     <p class="hp">${esc(S.focus.replace(/ · /g, ", "))}. ${allEx.length} exercices, environ 55 minutes.</p>
     <div class="hexos">${allEx.map(e => { const ch = formeAdj(coach(e.id), e), k = e.type === "time" ? null : ch && ch.kg != null ? ch.kg : todayKg(e);
       return `<span>${esc(e.nom)}<sup class="${ch && ch.up ? "up" : ""}">${e.type === "time" ? esc(repTxt(e)) : k != null ? fmtKg(k) + " kg" : e.series + " × " + esc(repTxt(e))}</sup></span>`; }).join("")}</div>
-    <div class="hcta"><button class="hgo" data-act="start" data-s="${s}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor"/></svg>Commencer</button>
+    <div class="hcta"><button class="hgo" data-act="start" data-s="${s}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor"/></svg>Allumer la forge</button>
       <button class="hbtn" data-act="other-ses">Autre séance</button></div>
     <div class="hquick">
       <label class="hq">${I.camera}<span>Photo du repas</span><input type="file" accept="image/*" id="nu-photo" class="sr"></label>
@@ -3039,7 +3039,7 @@ function render(keepScroll) {
   for (const x of $$("[data-nt]")) x.onchange = () => { const N = notifCfg(); N.times = [...N.times]; N.times[+x.dataset.nt] = x.value; N.times = [...new Set(N.times)].sort(); DB.settings.notif = N; profileTouch(); toast("Heures enregistrées ✓"); render(true); };
   for (const x of $$("[data-nk]")) x.onchange = () => { const N = notifCfg(); N.kinds = { ...N.kinds, [x.dataset.nk]: x.checked }; DB.settings.notif = N; profileTouch(); };
   if (r.name === "set" && r.sub === "rappels" && keepScroll !== true) setTimeout(() => { const n = $("#rappels"); if (n) n.scrollIntoView({ block: "start" }); }, 30);
-  const tc = $('meta[name="theme-color"]'); if (tc) tc.content = r.name === "wk" && DB.draft ? "#23272B" : r.name === "home" ? "#0B0C12" : "#E3E5E2";
+  const tc = $('meta[name="theme-color"]'); if (tc) tc.content = r.name === "wk" && DB.draft ? "#23272B" : r.name === "home" ? "#121110" : "#E3E5E2";
   if (r.name !== "edit" && DB.editBuf) { DB.editBuf = null; save(); }
   clearInterval(clockT);
   if (r.name === "wk" && DB.draft) { const tick = () => { const c = $("#clock"); if (!c) return; const m = Math.floor((Date.now() - new Date(DB.draft.startedAt)) / 60000); c.textContent = m < 60 ? m + " min" : Math.floor(m / 60) + " h " + pad2(m % 60); }; tick(); clockT = setInterval(tick, 20000); }

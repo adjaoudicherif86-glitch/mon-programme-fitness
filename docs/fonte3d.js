@@ -5,6 +5,8 @@
   var T = window.THREE;
   var STATUS = { up: "#34B27B", flat: "#E2A23B", low: "#DE4B4B" };
   var THEMES = {
+    fonderie: { forge: true, glassCore: "#2A1406", rim: "#FF8A3A", rim2: "#FFB347", halo: "#FF6A10", haloAmt: 1.05, shadow: "rgba(0,0,0,.65)", text: "#EDE6DC", mute: "#9C9186", line: "rgba(237,230,220,.28)", font: "Big Shoulders Display", numW: 800, numSize: 22,
+      statusCols: { up: "#FFB347", flat: "#E0702A", low: "#9FB0BF" } },
     atelier: { core: "#0E0E10", skinPart: "#1C1C20", muscle: "#2E2F35", rim: "#9DB4C8", rim2: "#C9D6E2", halo: "#9DB4C8", haloAmt: 1, key: 1.7, rimI: 2.6, amb: 0.12, shadow: "rgba(0,0,0,.6)", text: "#ECE9E4", mute: "#8A857E", line: "rgba(236,233,228,.35)", font: "Archivo" },
     craie: { core: "#B9B3A9", skinPart: "#CFCAC1", muscle: "#A9A39A", rim: "#FFFFFF", rim2: "#FFFFFF", halo: "#FFFFFF", haloAmt: 0.6, key: 1.4, rimI: 1.2, amb: 0.35, exposure: 1.0, shadow: "rgba(40,36,30,.28)", text: "#111111", mute: "#6B6862", line: "rgba(17,17,17,.35)", font: "Schibsted Grotesk" },
     neon: { glass: true, muscle3d: "#5E6178", glassCore: "#55658A", glassMuscle: "#8C86A6", rim: "#B4C9E6", rim2: "#9C8CD8", halo: "#6E62C8", haloAmt: 1.1, key: 1.5, rimI: 2.6, amb: 0.22, shadow: "rgba(139,92,246,.4)", text: "#F2F3F7", mute: "#8C90A8", line: "rgba(242,243,247,.3)", font: "Unbounded" }
@@ -199,9 +201,11 @@
      Le muscle travaillé prend sa couleur en entier ; on le fait tourner à 360° au doigt. */
   var GLB_CACHE = {};
   function loadGLB(url) {
+    if (typeof url !== "string") return new Promise(function (ok, ko) { var L = new T.GLTFLoader(); if (window.MeshoptDecoder) L.setMeshoptDecoder(window.MeshoptDecoder); L.parse(url, "", ok, ko); });
     if (!GLB_CACHE[url]) GLB_CACHE[url] = new Promise(function (ok, ko) {
       var L = new T.GLTFLoader(); if (window.MeshoptDecoder) L.setMeshoptDecoder(window.MeshoptDecoder);
-      L.load(url, function (g) { ok(g); }, undefined, function (e) { delete GLB_CACHE[url]; ko(e); });
+      if (typeof url !== "string") L.parse(url, "", function (g) { ok(g); }, function (e) { ko(e); });
+      else L.load(url, function (g) { ok(g); }, undefined, function (e) { delete GLB_CACHE[url]; ko(e); });
     });
     return GLB_CACHE[url];
   }
@@ -230,8 +234,19 @@
     var rimR = new T.DirectionalLight(th.rim2 || th.rim, 1.6); rimR.position.set(2.5, 1.2, -2.2); scene.add(rimR);
     scene.add(new T.HemisphereLight(0xC8D2E8, 0x1a1a24, 0.55));
     var lin = function (c) { return new T.Color(c).convertSRGBToLinear(); };
-    var neutral = new T.MeshStandardMaterial({ color: lin(th.muscle3d || "#5E6178"), roughness: 0.55, metalness: 0.02 });
-    var stMat = {}; ["up", "flat", "low"].forEach(function (k) { stMat[k] = new T.MeshStandardMaterial({ color: lin(STATUS[k]), emissive: lin(STATUS[k]), emissiveIntensity: 0.12, roughness: 0.5, metalness: 0.02 }); });
+    var neutral, stMat = {}, forge = !!th.forge;
+    if (forge) {
+      // Fonderie : statue de fonte ; un muscle qui progresse rougeoie comme du métal en fusion, un muscle délaissé reste de l'acier froid
+      scene.environment = envFor(r, false);
+      key.color.set(0xffe2c4); rimL.color.set(0xff9a50); rimR.color.set(0xff7a2a); rimR.intensity = 2.2; fill.intensity = 0.3;
+      neutral = new T.MeshStandardMaterial({ color: lin("#3a3633"), metalness: 0.85, roughness: 0.42, envMapIntensity: 0.6 });
+      stMat.up = new T.MeshStandardMaterial({ color: lin("#ff9a3c"), emissive: lin("#ff6a00"), emissiveIntensity: 1.5, metalness: 0.3, roughness: 0.5 });
+      stMat.flat = new T.MeshStandardMaterial({ color: lin("#4a2414"), emissive: lin("#9a330c"), emissiveIntensity: 0.35, metalness: 0.7, roughness: 0.42, envMapIntensity: 0.6 });
+      stMat.low = new T.MeshStandardMaterial({ color: lin("#4a5560"), metalness: 0.9, roughness: 0.35, envMapIntensity: 0.9 });
+    } else {
+      neutral = new T.MeshStandardMaterial({ color: lin(th.muscle3d || "#5E6178"), roughness: 0.55, metalness: 0.02 });
+      ["up", "flat", "low"].forEach(function (k) { stMat[k] = new T.MeshStandardMaterial({ color: lin(STATUS[k]), emissive: lin(STATUS[k]), emissiveIntensity: 0.12, roughness: 0.5, metalness: 0.02 }); });
+    }
     var glass = glassMat(th);
     var spinner = new T.Group(); scene.add(spinner);
     var fig = new T.Group(); spinner.add(fig);
@@ -281,7 +296,7 @@
         anchors.forEach(function (a) { if (a.grp !== lb.id) return; fig.localToWorld(v.copy(a.local)); var o = a.out.clone().applyQuaternion(wq);
           camDir.copy(cam.position).sub(v).normalize(); var d = o.dot(camDir), pr = proj(v);
           if (d > bd + 0.02 || (Math.abs(d - bd) <= 0.02 && best && Math.abs(pr.x - W / 2) > Math.abs(best.x - W / 2))) { bd = d; best = pr; } });
-        var target = best && bd > 0.35 ? 1 : 0; shown[lb.id] = (shown[lb.id] || 0) + (target - (shown[lb.id] || 0)) * 0.14;
+        var target = best && bd > 0.42 ? 1 : 0; shown[lb.id] = (shown[lb.id] || 0) + (target - (shown[lb.id] || 0)) * 0.14;
         var a = alpha * shown[lb.id]; if (!best || a < 0.02) return;
         items.push({ lb: lb, p: best, a: a, side: best.x > W / 2 ? 1 : -1, ty: best.y });
       });
@@ -291,12 +306,12 @@
         var over = L.length ? L[L.length - 1].ty - (H - 30) : 0; if (over > 0) L.forEach(function (it) { it.ty -= over; });
       });
       items.forEach(function (it) {
-        var lb = it.lb, best = it.p, a = it.a, sd = it.side, tx = sd > 0 ? W - 6 : 6, ty = it.ty, col = STATUS[status[lb.id] || "flat"];
+        var lb = it.lb, best = it.p, a = it.a, sd = it.side, tx = sd > 0 ? W - 6 : 6, ty = it.ty, col = (th.statusCols || STATUS)[status[lb.id] || "flat"];
         ctx.globalAlpha = a; ctx.strokeStyle = th.line; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(best.x, best.y); ctx.lineTo(best.x + sd * 14 * a, ty); ctx.lineTo(tx - sd * (1 - a) * 30, ty); ctx.stroke();
         ctx.fillStyle = col; ctx.beginPath(); ctx.arc(best.x, best.y, 2.6, 0, 7); ctx.fill();
         ctx.textAlign = sd > 0 ? "right" : "left"; ctx.textBaseline = "alphabetic";
-        ctx.fillStyle = th.text; ctx.font = (th.numW || 600) + " 17px '" + th.font + "', sans-serif"; ctx.fillText(lb.v, tx, ty - 5);
+        ctx.fillStyle = th.text; ctx.font = (th.numW || 600) + " " + (th.numSize || 17) + "px '" + th.font + "', sans-serif"; ctx.fillText(lb.v, tx, ty - 5);
         if (lb.d) { var w1 = ctx.measureText(lb.v).width; ctx.fillStyle = col; ctx.font = "600 11px Inter, sans-serif"; ctx.fillText(lb.d, sd > 0 ? tx - w1 - 6 : tx + w1 + 6, ty - 6); }
         ctx.textBaseline = "top"; ctx.fillStyle = th.mute; ctx.font = "500 11px Inter, sans-serif"; ctx.fillText(lb.n, tx, ty + 4);
         ctx.globalAlpha = 1;
@@ -317,7 +332,8 @@
       fig.scale.setScalar(0.95 + 0.05 * e);
       glass.uniforms.uA.value = e;
       neutral.opacity = 1; [neutral, stMat.up, stMat.flat, stMat.low].forEach(function (m) { m.transparent = e < 1; m.opacity = Math.min(1, e * 1.4); });
-      ["up", "flat", "low"].forEach(function (s, i) { stMat[s].emissiveIntensity = 0.1 + (rm ? 0 : 0.06 * Math.sin(t * 2.2 + i)); });
+      if (forge) { stMat.up.emissiveIntensity = 1.45 + (rm ? 0 : 0.25 * Math.sin(t * 1.9)); stMat.flat.emissiveIntensity = 0.33 + (rm ? 0 : 0.08 * Math.sin(t * 1.4 + 1)); }
+      else ["up", "flat", "low"].forEach(function (s, i) { stMat[s].emissiveIntensity = 0.1 + (rm ? 0 : 0.06 * Math.sin(t * 2.2 + i)); });
       halo.material.opacity = e * (0.2 + 0.05 * Math.sin(t * 1.3)) * (th.haloAmt || 1);
       r.render(scene, cam);
       drawOverlay(Math.max(0, (reveal - 0.6) / 0.4), Math.max(0, cur.y + bob));

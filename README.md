@@ -55,6 +55,12 @@ Adresse de l'appli : **https://adjaoudicherif86-glitch.github.io/mon-programme-f
 5. **Branch** : choisis `main`, puis le dossier **`/docs`**, puis **Save**.
 6. Attends 1 à 3 minutes, recharge la page **Settings → Pages** : un cadre affiche « Your site is live at… ». Clique sur le lien.
 
+## Nouveautés V9.2
+
+- Accueil en charte « Fonderie » : graphite chaud, blanc cassé, chaleur du métal (de l'ambre à l'orange) réservée à ce qui progresse et au bouton principal ; typo industrielle Big Shoulders (titres, chiffres) et Inter (texte), auto-hébergées.
+- Corps en fonte : un muscle qui progresse est « en fusion », un muscle qui stagne est « tiède », un muscle à travailler reste « froid » (acier).
+- Ouverture « coulée » : le mot FONTE se remplit de métal en fusion. Bouton « Allumer la forge ».
+
 ## Nouveautés V9.1
 
 - Le corps de l'accueil est maintenant en vraie 3D : peau en verre et muscles superficiels du modèle libre Z-Anatomy, qu'on fait tourner à 360° au doigt. Positions En l'air, Face, Profil, Dos. Si le modèle ne se charge pas, l'appli revient au corps en relief.

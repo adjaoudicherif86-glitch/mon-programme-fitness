@@ -1086,3 +1086,62 @@ body[data-tab=home] .sheet{background:#14161F;color:#F2F3F7}
   .hm .rise,.seen .arc1,.seen .curve,.seen .ppt,.seen .arcm{animation-duration:.01s!important;animation-delay:0s!important}
   .seen .arcpulse{animation:none}
 }
+
+/* ═══════════════ V9.2 · Accueil en charte « Fonderie » ═══════════════
+   Graphite chaud, blanc cassé, et la chaleur du métal (#FFB347 → #E8590C) réservée à ce qui progresse et à l'action principale.
+   Titres et chiffres : Big Shoulders (industrielle, Chicago), texte : Inter. */
+@font-face{font-family:"Big Shoulders Display";font-weight:700;font-display:swap;src:url(fonts/big-shoulders-display-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Big Shoulders Display";font-weight:800;font-display:swap;src:url(fonts/big-shoulders-display-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"Big Shoulders Display";font-weight:900;font-display:swap;src:url(fonts/big-shoulders-display-latin-900-normal.woff2) format("woff2")}
+@font-face{font-family:"Big Shoulders Stencil Display";font-weight:800;font-display:swap;src:url(fonts/big-shoulders-stencil-display-latin-800-normal.woff2) format("woff2")}
+body[data-tab=home]{--bg:#121110;--s1:rgba(237,230,220,.06);--s2:rgba(237,230,220,.09);--s3:rgba(237,230,220,.14);--line:rgba(237,230,220,.08);--line2:rgba(237,230,220,.16);
+  --txt:#EDE6DC;--mut:#9C9186;--dim:#6F665E;--inv:#121110;--acc:#FFB347;--acc-ink:#1A0D04;--acc-txt:#FFB347;--acc-soft:rgba(255,179,71,.14);
+  --fu:#FFB347;--ti:#E0702A;--fr:#9FB0BF;background:#121110 url(img/grain.png)}
+body[data-tab=home] .nav-in{background:rgba(30,27,25,.86);box-shadow:0 0 0 1px rgba(255,138,58,.12),0 14px 40px rgba(0,0,0,.6)}
+body[data-tab=home] .nav a{color:#9C9186}
+body[data-tab=home] .nav a.on{background:#FFB347;color:#1A0D04}
+body[data-tab=home] .nav a.on::after{background:#1A0D04}
+body[data-tab=home] .sheet{background:#1C1A18;color:#EDE6DC}
+.hm .num,.hbig b,.hbigt,.hh1,.hh,.arcpct,.ppt .pv{font-family:"Big Shoulders Display","Unbounded",var(--font)}
+.hlogo{font-family:"Big Shoulders Stencil Display","Big Shoulders Display",var(--font);font-weight:800;font-size:28px;letter-spacing:.06em}
+.hh1{font-weight:900;font-size:44px;line-height:.9;letter-spacing:.005em;text-transform:uppercase}
+.hh{font-weight:900;font-size:32px;line-height:.92;letter-spacing:.01em;text-transform:uppercase}
+.hbigt{font-weight:900;font-size:76px;line-height:.82;letter-spacing:0;text-transform:uppercase}
+.hbigt2{font-size:64px}
+.hbig b{font-weight:900;font-size:84px;letter-spacing:0}
+.arcpct{font-weight:900;font-size:44px}
+.ppt .pv{font-weight:800;font-size:17px}
+.hexos span{font-family:"Inter",var(--font)}
+.hexos sup.up,.hdelta.ok,.hdays i.on{color:var(--fu)}
+.hdays i.on{background:var(--fu);box-shadow:0 0 8px rgba(255,138,58,.7)}
+.hlegend{flex-wrap:wrap;justify-content:center;gap:6px 14px}
+.hlegend i.fu{background:var(--fu);box-shadow:0 0 8px rgba(255,138,58,.8)}
+.hlegend i.ti{background:var(--ti)}
+.hlegend i.fr{background:var(--fr)}
+.hgo{background:linear-gradient(180deg,#FFB347,#E8590C);color:#1A0D04;border-radius:16px;box-shadow:0 10px 30px rgba(232,89,12,.38)}
+.hbtn{border-radius:16px}
+.hq svg{color:#FFB347}
+.hq svg .w{fill:#FFB347}
+.hseg button.on{background:#FFB347;color:#1A0D04}
+.halert{box-shadow:inset 3px 0 0 #E0702A}
+.arc1{stroke:#FFB347;filter:drop-shadow(0 0 6px rgba(255,120,30,.55))}
+.arcdot{fill:#121110;stroke:#FFB347}
+.arcpulse{stroke:#FFB347}
+.curve{stroke:#EDE6DC}
+.ppt circle{fill:#121110;stroke:#EDE6DC}
+.ppt.rec circle{fill:#FFB347;stroke:#FFB347;filter:drop-shadow(0 0 6px rgba(255,120,30,.8))}
+.ppt.rec .pn{fill:#FFB347}
+.dotlive{background:#FFB347;box-shadow:0 0 0 4px rgba(255,179,71,.2)}
+.hcont em{color:#FFB347}
+.hm .weigh{box-shadow:inset 3px 0 0 #FFB347}
+/* braise derrière le corps */
+.forge-glow{position:absolute;left:50%;top:120px;width:340px;height:360px;margin-left:-170px;border-radius:50%;background:radial-gradient(circle,rgba(255,110,20,.26),rgba(255,110,20,0) 70%);pointer-events:none}
+@media (prefers-reduced-motion:no-preference){ .forge-glow{animation:fglow 3.2s ease-in-out infinite} @keyframes fglow{50%{opacity:.6;transform:scale(1.08)}} }
+/* ouverture : le mot FONTE se remplit de métal en fusion */
+.intro{background:#0C0B0A;color:#FFB347}
+.intro .iw{font-family:"Big Shoulders Stencil Display","Big Shoulders Display",var(--font);font-weight:800;font-size:74px;letter-spacing:.05em}
+.intro .molten{display:flex;align-items:center;background:linear-gradient(0deg,#E8590C 0%,#FFB347 38%,#FFE2A8 46%,#3A3633 47%,#3A3633 100%);background-size:100% 260%;background-position:0 0;-webkit-background-clip:text;background-clip:text;color:transparent;animation:pour 1.6s cubic-bezier(.5,0,.2,1) .2s both}
+.intro .molten .iplate{color:#FFB347}
+@keyframes pour{from{background-position:0 0}to{background-position:0 100%}}
+.intro .isweep{background:linear-gradient(90deg,transparent,rgba(255,226,168,.9),transparent)}
+.intro .isub{color:#9C9186;opacity:1}
