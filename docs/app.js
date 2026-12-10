@@ -4,7 +4,7 @@
 (() => {
 "use strict";
 
-const APP_VERSION = "8.3.0";
+const APP_VERSION = "9.0.0";
 const KEY = "mpf.v5"; // ne jamais changer : c'est là que sont tes séances sur chaque appareil
 const EX = window.EXERCISES, SES = window.SESSIONS, MUS = window.MUSCLES, CARDIO = window.CARDIO, ANA = window.ANATOMY;
 const EXI = Object.fromEntries(EX.map(e => [e.id, e]));
@@ -308,6 +308,7 @@ function formeAdj(ch, e) {
   const f = formeToday();
   if (f === 0 && ch.up) { const k = Math.max(0, ch.kg - incOf(e)); return { ...ch, up: false, kg: k, txt: `Forme moyenne aujourd'hui : garde ${fmtKg(k)} kg, la montée attendra la prochaine fois` }; }
   if (f === 2 && !ch.up) return { ...ch, txt: ch.txt + `. En forme : tente ${fmtKg(ch.kg + incOf(e))} kg sur la dernière série` };
+  if (f === 3 && !ch.up) { const k = ch.kg + incOf(e); return { ...ch, up: true, kg: k, txt: `Au top aujourd'hui : monte à ${fmtKg(k)} kg (≈ un cran) et vise ${e.reps[0]} reps` }; }
   return ch;
 }
 function todayKg(e) {
@@ -736,69 +737,220 @@ function lastOf(s) { return sorted().find(w => w.session === s) || null; }
 function weekLeft() { const dow = (new Date().getDay() + 6) % 7; const n = live().filter(w => parseDay(w.date) >= mondayOf(new Date())).length; return { n, need: Math.max(0, 3 - n), daysLeft: 7 - dow }; }
 
 /* ───────────── Écrans ───────────── */
+/* ═══════════════ V9 · Nouvel accueil ═══════════════
+   Corps anatomique en relief (planches react-native-body-highlighter montées en 3D, three.js), muscles colorés selon
+   la progression ; séance du soir ; forme du jour avec contour lumineux ; poids ; haltères en fonte ; dernière séance en courbe. */
+const PART_NOM = { chest: "Pectoraux", delt: "Épaules", biceps: "Biceps", triceps: "Triceps", forearm: "Avant-bras", abs: "Abdos", obliques: "Obliques",
+  quads: "Quadriceps", adductors: "Adducteurs", hams: "Ischios", glutes: "Fessiers", calves: "Mollets", lats: "Dorsaux", teres: "Grand rond", traps: "Trapèzes", lowerback: "Lombaires", tibialis: "Tibial" };
+const partsOfMuscle = m => (((MUS[m] || {}).parts) || []).map(([, p]) => p === "chest-upper" ? "chest" : p);
+/* Pour chaque zone musculaire : séries des 14 derniers jours, tendance de force (14 j contre les 4 semaines d'avant), charge récente. */
+function bodyMap() {
+  const day = n => { const d = new Date(); d.setDate(d.getDate() - n); return isoDay(d); };
+  const d14 = day(14), d42 = day(42), P = {};
+  const get = k => P[k] || (P[k] = { s14: 0, ex: new Set() });
+  for (const w of live()) {
+    if (w.date < d42) continue;
+    for (const id in w.entries) {
+      const e = exOf(id); if (!e) continue; const n = doneSets(w, id).length; if (!n) continue;
+      for (const m of e.P || []) for (const k of partsOfMuscle(m)) { const o = get(k); if (w.date >= d14) o.s14 += n; o.ex.add(id); }
+      for (const m of e.S || []) for (const k of partsOfMuscle(m)) { const o = get(k); if (w.date >= d14) o.s14 += n * 0.5; }
+    }
+  }
+  // zones du programme (muscles principaux de A, B, C)
+  const prog = new Set(); for (const s of ORDER) for (const e of [...progEx(s), ...((DB.settings.extras || {})[s] || []).map(d => exOf(d.id)).filter(Boolean)]) for (const m of e.P || []) for (const k of partsOfMuscle(m)) prog.add(k);
+  const trend = id => {
+    const e = exOf(id); if (!e || e.type === "time" || e.assist) return null;
+    let a = 0, b = 0; for (const w of live()) { if (w.date < d42) continue; const x = bestOf(id, w); if (!x) continue; if (w.date >= d14) a = Math.max(a, x.score); else b = Math.max(b, x.score); }
+    return a && b ? (a - b) / b : null;
+  };
+  const out = {};
+  for (const k of new Set([...Object.keys(P), ...prog])) {
+    if (!PART_NOM[k]) continue;
+    const o = P[k] || { s14: 0, ex: new Set() };
+    const tr = [...o.ex].map(trend).filter(x => x != null), avg = tr.length ? tr.reduce((x, y) => x + y, 0) / tr.length : null;
+    let st = null;
+    if (o.s14 < 3) st = prog.has(k) || o.ex.size ? "low" : null;
+    else st = avg != null && avg > 0.015 ? "up" : "flat";
+    if (!st) continue;
+    // charge récente : l'exercice de cette zone fait le plus récemment
+    let kg = null, last = "";
+    for (const id of o.ex) { const pv = prevFor(id); if (!pv || pv.w.date < last) continue; const e = exOf(id); if (e.type === "time") continue; const ks = pv.sets.filter(s => s.done).map(s => num(s.kg) || 0); if (ks.length) { kg = e.assist ? Math.min(...ks) : Math.max(...ks); last = pv.w.date; } }
+    out[k] = { st, s14: o.s14, kg, d: st === "low" ? "à travailler" : st === "up" ? `+${Math.max(1, Math.round(avg * 100))} %` : "stable" };
+  }
+  return out;
+}
+function bodyOpts(s) {
+  const map = bodyMap(), status = {}; for (const k in map) status[k] = map[k].st;
+  const today = new Set(); for (const e of progEx(s)) for (const m of e.P || []) for (const k of partsOfMuscle(m)) today.add(k);
+  const keys = Object.keys(map).sort((a, b) => (today.has(b) - today.has(a)) || (map[b].s14 - map[a].s14)).slice(0, 9);
+  const labels = keys.map(k => ({ id: k, n: PART_NOM[k], v: map[k].kg != null ? fmtKg(map[k].kg) + " kg" : "—", d: map[k].d }));
+  return { status, labels, key: JSON.stringify([status, labels]) };
+}
+/* Le corps reste monté entre deux rafraîchissements de l'écran : on déplace son canevas au lieu de le recréer. */
+const HB = { el: null, ctl: null, key: "", loading: null, pose: "air" };
+const HBB = { el: null, ctl: null, key: "", seen: false };
+const V3 = ["vendor/three-0.147.0.min.js?v=", "vendor/SVGLoader-0.147.0.js?v=", "fonte3d.js?v="];
+function load3D() { if (window.Fonte3D) return Promise.resolve(); if (!HB.loading) HB.loading = V3.reduce((p, u) => p.then(() => loadScript(u + APP_VERSION)), Promise.resolve()).catch(e => { HB.loading = null; throw e; }); return HB.loading; }
+let introShown = false;
+function mountHome() {
+  const stage = $("#bodystage"), bst = $("#bellstage");
+  if (!stage) { if (HB.ctl) HB.ctl.pause && HB.ctl.pause(); if (HBB.ctl) HBB.ctl.pause && HBB.ctl.pause(); return; }
+  const o = bodyOpts(stage.dataset.s), intro = introShown === "now";
+  load3D().then(() => {
+    if (!stage.isConnected) return;
+    if (!HB.el) { HB.el = document.createElement("div"); HB.el.className = "bodywrap"; HB.el.innerHTML = `<canvas aria-label="Ton corps en relief : muscles colorés selon ta progression. Glisse du doigt pour le tourner."></canvas><canvas aria-hidden="true" class="lbl"></canvas>`; }
+    stage.appendChild(HB.el);
+    if (!HB.ctl || HB.key !== o.key) {
+      if (HB.ctl) HB.ctl.dispose();
+      const [c, l] = HB.el.querySelectorAll("canvas");
+      HB.ctl = Fonte3D.body(c, l, { theme: "neon", pose: HB.pose, status: o.status, labels: o.labels, delay: HB.key ? 0 : (intro ? 2.0 : 0.15) });
+      HB.key = o.key;
+    } else if (HB.ctl.resume) HB.ctl.resume();
+    if (bst) {
+      const done = +bst.dataset.done;
+      if (!HBB.el) { HBB.el = document.createElement("canvas"); HBB.el.className = "bells"; HBB.el.setAttribute("aria-label", "Un haltère posé au sol pour chaque séance faite cette semaine"); }
+      bst.appendChild(HBB.el);
+      const go = () => { if (HBB.ctl && HBB.key === String(done)) { HBB.ctl.resume && HBB.ctl.resume(); return; } if (HBB.ctl) HBB.ctl.dispose(); HBB.ctl = Fonte3D.bells(HBB.el, { theme: "neon", count: 3, done }); HBB.key = String(done); };
+      if (HBB.seen || !("IntersectionObserver" in window)) go();
+      else { const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { io.disconnect(); HBB.seen = true; go(); } }, { threshold: 0.4 }); io.observe(bst); }
+    }
+  }).catch(() => { stage.innerHTML = `<p class="mut" style="text-align:center;padding:40px 20px">Le corps en 3D n'a pas pu se charger. Vérifie ta connexion puis rouvre l'appli.</p>`; });
+  if (introShown === "now") introShown = true;
+}
+/* Ouverture : le mot FONTE se monte lettre par lettre, le O est un disque qui tourne, un reflet passe. Une fois par lancement. */
+function introFx() {
+  if (introShown || calm()) { introShown = true; return; }
+  introShown = "now";
+  const d = document.createElement("div"); d.className = "intro"; d.setAttribute("aria-hidden", "true");
+  d.innerHTML = `<div class="iw"><span class="il" style="--d:.05s">F</span><span class="iplate"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="15"/><circle cx="50" cy="50" r="25" fill="none" stroke="currentColor" stroke-width="3" opacity=".35"/><circle cx="50" cy="50" r="8" fill="currentColor"/></svg></span><span class="il" style="--d:.18s">N</span><span class="il" style="--d:.26s">T</span><span class="il" style="--d:.34s">E</span><i class="isweep"></i></div><i class="iline"></i><span class="il isub" style="--d:.55s">Soulève, note, progresse.</span>`;
+  document.body.appendChild(d); document.body.classList.add("intro-on"); setTimeout(() => { d.remove(); document.body.classList.remove("intro-on"); }, 2800);
+}
+/* Forme du jour : contour lumineux autour de l'écran, gris d'abord puis la couleur de la forme. */
+const FORMES = [
+  { l: "Fatigué", c: "#DE4B4B", g: ["#DE4B4B", "#F07A6A", "#B8324A"], t: "Le coach garde tes charges aujourd'hui, sans monter. On récupère." },
+  { l: "Normal", c: "#E2A23B", g: ["#E2A23B", "#F2C46B", "#D9822B"], t: "Le coach suit ton plan habituel : mêmes charges, une répétition de plus." },
+  { l: "En forme", c: "#34B27B", g: ["#34B27B", "#6FD3A0", "#2A9A8A"], t: "Le coach te propose de pousser la dernière série de chaque exercice." },
+  { l: "Au top", c: "#9A86E8", g: ["#9A86E8", "#C58BE8", "#6F8BE8"], t: "Grosse journée : le coach te propose de monter d'un cran sur tes premiers exercices." }];
+function siriFx(i) {
+  $$(".siri").forEach(x => x.remove()); if (calm()) return;
+  const f = FORMES[i], d = document.createElement("div"); d.className = "siri"; d.setAttribute("aria-hidden", "true");
+  d.style.cssText = `--c1:${f.g[0]};--c2:${f.g[1]};--c3:${f.g[2]}`;
+  d.innerHTML = `<i class="ring ring-grey"></i><i class="ring ring-col"></i><i class="ring ring-blur"></i>`;
+  document.body.appendChild(d); setTimeout(() => d.remove(), 3000);
+}
+const DOW = ["L", "M", "M", "J", "V", "S", "D"];
+const volTxt = v => v >= 1000 ? `${fmtKg(Math.round(v / 100) / 10)} tonnes soulevées` : `${Math.round(v)} kg soulevés`;
 function vHome() {
+  introFx();
   const s = todaySession(), S = SES[s], exs = progEx(s);
-  const ws = sorted(); const last = ws[0];
-  const mon = mondayOf(new Date()); const thisWeek = ws.filter(w => parseDay(w.date) >= mon);
+  const ws = sorted(), last = ws[0];
+  const mon = mondayOf(new Date()), thisWeek = ws.filter(w => parseDay(w.date) >= mon);
   const weekVol = thisWeek.reduce((a, w) => a + wVol(w), 0);
-  let draft = "";
-  if (DB.draft) {
-    const d = DB.draft;
-    draft = isStale(d) ? staleCard(d) : `<a class="card pad" href="#/seance" style="display:flex;align-items:center;gap:14px;text-decoration:none;margin-bottom:14px">
-      <div style="flex:1"><div class="eyebrow">En cours</div><div class="disp" style="font-size:26px;margin-top:4px">${esc(sesOf(d.session).nom)}</div>
-      <small class="mut">${wSets(d)} / ${wTotalSets(d)} séries validées</small></div><span class="btn pri sm">Reprendre</span></a>`;
-  }
-  let lastHTML = `<div class="card empty"><div class="disp">Aucune séance</div>Termine ta première séance : tes charges apparaîtront ici et seront proposées la fois suivante.</div>`;
-  if (last) {
-    const rows = Object.keys(last.entries).filter(id => exOf(id) && doneSets(last, id).length).map(id => {
-      const e = exOf(id), b = bestOf(id, last);
-      return `<a class="li" href="#/exercice/${id}">${thumbHTML(id)}<div class="t"><b>${esc(e.nom)}</b><small>${doneSets(last, id).length} séries</small></div>
-        <div class="v">${e.type === "time" ? b.r + " s" : fmtKg(b.k) + " kg"}<small>${e.type === "time" ? "meilleur temps" : "× " + b.r + (e.assist ? " (assist.)" : "")}</small></div></a>`;
-    }).join("");
-    lastHTML = `<div class="card" style="padding:4px 16px">${rows}</div>
-      <a class="btn ghost sm block" style="margin-top:10px" href="#/historique/${last.id}">Voir la séance du ${esc(fmtShort(last.date))}</a>`;
-  }
-  const allEx = [...exs, ...((DB.settings.extras || {})[s] || []).map(d => exOf(d.id)).filter(Boolean)];
-  const lead = ["plates", "stack", "db"].map(k => allEx.find(e => gearKind(e) === k && todayKg(e) > 0)).find(Boolean);
-  const leadKg = lead ? todayKg(lead) : null;
-  const others = allEx.filter(e => e !== lead);
-  const fv = formeToday(), fset = DB.settings.forme && DB.settings.forme.d === isoDay();
   const evening = new Date().getHours() >= 16;
-  return `
-  <header class="brand">${LOGO(24)}
-    <a class="iconbtn" href="#/reglages" aria-label="Réglages et sauvegardes">${I.gear}</a></header>
-  ${draft}
-  <section class="hero tonight">
-    <h1>${evening ? "Ce soir" : "Aujourd'hui"},<br>séance ${s}</h1>
-    <p>${esc(S.focus.replace(/ · /g, ", "))}. ${allEx.length} exercices, environ 55 minutes.</p>
-    ${lead ? `<div class="rigbox" id="rigbox" data-ex="${lead.id}" data-kg="${leadKg}">${plateRig(lead, leadKg, true)}<canvas aria-label="Mini-jeu : ${gearKind(lead) === "plates" ? "charge la barre" : gearKind(lead) === "stack" ? "place la goupille" : "fais tes répétitions"}"></canvas>
-      <div class="rigbar"><div class="rigstat" aria-live="polite"></div><button type="button" class="chip" data-rg="solve">Solution</button><button type="button" class="chip" data-rg="reset">Recommencer</button></div></div>
-    <div class="righint">${gearKind(lead) === "plates" ? "Glisse les disques du râtelier sur la barre : les deux côtés se chargent ensemble. Touche un disque chargé pour l'enlever." : gearKind(lead) === "stack" ? "Fais glisser la goupille orange jusqu'à la bonne plaque." : "Touche les haltères pour enchaîner tes répétitions."}</div>
-    <div class="rigcap"><div><b>${esc(lead.nom)}</b><small>${esc(gearLabel(lead, leadKg))}</small></div><div class="kg">${fmtKg(leadKg)}<span> kg</span></div></div>` : ""}
-    <div class="homecta"><button class="btn pri" data-act="start" data-s="${s}">Commencer la séance</button><a class="btn sec" href="#/programme/${s}">Voir</a></div>
-    <div class="quick">
-      <label class="q">${I.camera}<span>Photo du repas</span><input type="file" accept="image/*" id="nu-photo" class="sr"></label>
-      <button type="button" class="q" data-act="qw-open">${I.scale || I.chart}<span>Pesée</span></button>
-      <button type="button" class="q" data-act="water" data-d="${isoDay()}" data-n="${waterOf(isoDay()) + 1}">${GLASS}<span>Eau${waterOf(isoDay()) ? ` · ${waterOf(isoDay())}` : ""}</span></button>
-    </div>
-    ${others.length ? `<div class="alsolist"><h3>Aussi au programme</h3>${others.slice(0, 4).map(e => { const k = todayKg(e); return `<div><span>${esc(e.nom)}</span><em>${e.type === "time" ? repTxt(e) : k != null ? fmtKg(k) + " kg" : e.series + " × " + repTxt(e)}</em></div>`; }).join("")}${others.length > 4 ? `<div><span class="mut">Et ${others.length - 4} autre${others.length > 5 ? "s" : ""}</span></div>` : ""}</div>` : ""}
-    <div class="other"><span class="mut">Envie d'autre chose ?</span>${ORDER.filter(k => k !== s).map(k => `<button class="chip" data-act="start" data-s="${k}">Séance ${k}</button>`).join("")}<button class="chip" data-act="start" data-s="L">Séance libre</button></div>
-    <div class="forme"><h3>Ta forme du jour</h3><p>${fset ? ["Le coach garde tes charges aujourd'hui, sans monter.", "Le coach suit ton plan habituel.", "Le coach te propose de pousser un peu plus."][fv] : "Le coach ajuste les charges proposées selon ta réponse."}</p>
-      <div class="seg" role="radiogroup" aria-label="Forme du jour">${["Fatigué", "Normal", "En forme"].map((l, i) => `<button type="button" role="radio" aria-checked="${fset && fv === i}" class="${fset && fv === i ? "on" : ""}" data-act="forme" data-v="${i}">${l}</button>`).join("")}</div></div>
+  const allEx = [...exs, ...((DB.settings.extras || {})[s] || []).map(d => exOf(d.id)).filter(Boolean)];
+  const fv = formeToday(), fset = DB.settings.forme && DB.settings.forme.d === isoDay();
+  const draft = DB.draft ? (isStale(DB.draft) ? staleCard(DB.draft) : `<a class="hcont" href="#/seance"><span class="dotlive"></span><span><b>${esc(sesOf(DB.draft.session).nom)} en cours</b><small>${wSets(DB.draft)} / ${wTotalSets(DB.draft)} séries validées</small></span><em>Reprendre</em></a>`) : "";
+  const dateTxt = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  // poids
+  const st = wgStats();
+  let weight;
+  if (!st) weight = `<section class="hsec"><span class="hk">Poids, objectif ${fmtKg(num(DB.settings.goalKg) || 77)} kg</span><h2 class="hh">Ta première pesée</h2><p class="hp">Le matin, à jeun. L'appli calcule ensuite ta tendance et ta date d'arrivée.</p><button class="hbtn" data-act="qw-open">Me peser</button></section>`;
+  else {
+    const p = Math.max(0, Math.min(1, st.pct / 100)), ang = Math.PI * (1 - p), mx = (175 + 130 * Math.cos(ang)).toFixed(1), my = (155 - 130 * Math.sin(ang)).toFixed(1);
+    const lost = Math.round(st.lost * 10) / 10;
+    weight = `<section class="hsec hw" data-anim="w">
+      <div class="hwtop"><div><span class="hk">Poids, objectif ${fmtKg(st.goal)} kg</span><div class="hbig"><b class="num" data-n="${Math.round(st.cur * 10) / 10}" data-dec="1">${fmtKg(Math.round(st.cur * 10) / 10)}</b><span>kg</span></div></div>
+        <span class="hdelta ${lost >= 0 ? "ok" : "ko"}">${lost >= 0 ? "−" : "+"}${fmtKg(Math.abs(lost))} kg depuis le départ</span></div>
+      <svg class="arcsvg" viewBox="0 0 350 170" role="img" aria-label="${Math.round(st.pct)} % du chemin entre ${fmtKg(st.start)} kg et ${fmtKg(st.goal)} kg">
+        <path d="M 45 155 A 130 130 0 0 1 305 155" fill="none" class="arc0" stroke-width="10" stroke-linecap="round"/>
+        <path d="M 45 155 A 130 130 0 0 1 305 155" fill="none" class="arc1" stroke-width="10" stroke-linecap="round" style="--off:${(409 * (1 - p)).toFixed(1)}"/>
+        <g class="arcm" style="transform-origin:${mx}px ${my}px"><circle cx="${mx}" cy="${my}" r="12" class="arcdot" stroke-width="3"/><circle class="arcpulse" cx="${mx}" cy="${my}" r="12" fill="none" stroke-width="2" style="transform-origin:${mx}px ${my}px"/></g>
+        <text x="175" y="128" text-anchor="middle" class="arcpct">${Math.round(st.pct)} %</text><text x="175" y="152" text-anchor="middle" class="arcsub">du chemin</text>
+        <text x="45" y="168" text-anchor="middle" class="arcsub">${fmtKg(st.start)}</text><text x="305" y="168" text-anchor="middle" class="arcsub">${fmtKg(st.goal)}</text></svg>
+      <p class="hp">${st.left > 0.05 ? `Encore ${fmtKg(Math.round(st.left * 10) / 10)} kg.${st.eta ? ` À ce rythme, objectif atteint en ${esc(st.eta.toLocaleDateString("fr-FR", { month: "long" }))}.` : " Il faut quelques pesées de plus pour estimer la date d'arrivée."}` : "Objectif atteint. Bravo."}</p></section>`;
+  }
+  // semaine
+  const n3 = Math.min(3, thisWeek.length), wdays = new Set(thisWeek.map(w => (parseDay(w.date).getDay() + 6) % 7)), todayI = (new Date().getDay() + 6) % 7;
+  const weekTxt = thisWeek.length >= 3 ? "Semaine bouclée. Les séances en plus comptent pour le volume." : `${3 - thisWeek.length === 1 ? "Une séance" : (3 - thisWeek.length) + " séances"} de plus avant dimanche et la semaine est bouclée.`;
+  // dernière séance : chaque exercice comparé à son meilleur d'avant
+  let perf = "";
+  if (last) {
+    const ids = Object.keys(last.entries).filter(id => { const e = exOf(id); return e && doneSets(last, id).length && e.type !== "time" && !e.assist; }).slice(0, 7);
+    const pts = ids.map(id => { const e = exOf(id), b = bestOf(id, last); let prev = null; for (const x of live()) { if (x.id === last.id || x.date > last.date) continue; const pb = bestOf(id, x); if (pb && (prev == null || pb.score > prev)) prev = pb.score; }
+      const ratio = prev ? b.score / prev : 1; return { e, b, rec: prev != null && b.score > prev + 1e-9, ratio: Math.max(0.8, Math.min(1.05, ratio)) }; });
+    if (pts.length >= 2) {
+      const n = pts.length, xs = pts.map((_, i) => 30 + i * (330 / (n - 1))), ys = pts.map(p => 200 - (p.ratio - 0.8) / 0.25 * 160);
+      let d = `M ${xs[0]} ${ys[0].toFixed(1)}`;
+      for (let i = 0; i < n - 1; i++) { const x0 = xs[Math.max(0, i - 1)], y0 = ys[Math.max(0, i - 1)], x1 = xs[i], y1 = ys[i], x2 = xs[i + 1], y2 = ys[i + 1], x3 = xs[Math.min(n - 1, i + 2)], y3 = ys[Math.min(n - 1, i + 2)];
+        d += ` C ${(x1 + (x2 - x0) / 6).toFixed(1)} ${(y1 + (y2 - y0) / 6).toFixed(1)} ${(x2 - (x3 - x1) / 6).toFixed(1)} ${(y2 - (y3 - y1) / 6).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`; }
+      const recY = (200 - 0.2 / 0.25 * 160).toFixed(1), nrec = pts.filter(p => p.rec).length;
+      const short = t => { const w = t.split(/\s+/); let o = w[0]; if (o.length < 6 && w[1]) o += " " + w[1]; return o.length > 12 ? o.slice(0, 11) + "…" : o; };
+      perf = `<section class="hsec hperf" data-anim="p"><span class="hk">Dernière séance</span>
+        <h2 class="hh">${esc(fmtDay(last.date, { weekday: "long" }).replace(/^./, c => c.toUpperCase()))}, ${esc(sesOf(last.session).nom.replace(/^Séance/, "séance"))}</h2>
+        <p class="hp">${volTxt(wVol(last))}${nrec ? `, ${nrec} record${nrec > 1 ? "s" : ""}` : ""}. Plus la ligne monte, plus tu es près de ton record${nrec ? " (points verts : records battus)" : ""}.</p>
+        <a href="#/historique/${last.id}" class="perfsvg" aria-label="Voir la séance">
+        <svg viewBox="0 0 390 250" role="img" aria-label="Chaque exercice de la séance comparé à ton record">
+          <line x1="0" x2="390" y1="${recY}" y2="${recY}" class="prec" stroke-width="1.5" stroke-dasharray="3 6"/>
+          <path class="curve" d="${d}" fill="none" stroke-width="2.5" stroke-linecap="round"/>
+          ${pts.map((p, i) => { const up = i % 2 === 0, x = xs[i], y = ys[i], anchor = i === 0 ? "start" : i === n - 1 ? "end" : "middle", tx = Math.min(380, Math.max(10, x));
+            return `<g class="ppt ${p.rec ? "rec" : ""}" style="--d:${(0.3 + i * 0.2).toFixed(2)}s;transform-origin:${x}px ${y.toFixed(1)}px"><circle cx="${x}" cy="${y.toFixed(1)}" r="${p.rec ? 7 : 5}" stroke-width="2.5"/>
+              <text x="${tx}" y="${(up ? y - 30 : y + 26).toFixed(1)}" text-anchor="${anchor}" class="pv">${esc(setTxt(p.e, { kg: p.b.k, reps: p.b.r }).replace(" kg × ", " × "))}</text>
+              <text x="${tx}" y="${(up ? y - 16 : y + 40).toFixed(1)}" text-anchor="${anchor}" class="pn">${esc(short(p.e.nom))}</text></g>`; }).join("")}
+        </svg></a></section>`;
+    }
+  }
+  const alerts = coachAlerts().filter(x => x.lvl === "warn");
+  return `<div class="hm">
+  <header class="hhead rise" style="--d:0s"><div><span class="hlogo">FONTE</span><span class="hdate">${esc(dateTxt)}</span></div>
+    <a class="hicon" href="#/reglages" aria-label="Réglages et sauvegardes">${I.gear}</a></header>
+  ${draft ? `<div class="rise" style="--d:.05s">${draft}</div>` : ""}
+  <section class="hbody">
+    <h1 class="hh1 rise" style="--d:.08s">Ton corps<br>cette semaine</h1>
+    <div id="bodystage" data-s="${s}"></div>
+    <div class="hposes rise" style="--d:.16s"><div class="hseg" role="radiogroup" aria-label="Position du corps">${[["air", "En l'air"], ["face", "Face"], ["dos", "Dos"]].map(([k, l]) => `<button type="button" role="radio" aria-checked="${HB.pose === k}" class="${HB.pose === k ? "on" : ""}" data-act="pose" data-v="${k}">${l}</button>`).join("")}</div>
+      <div class="hlegend"><span><i style="background:#34B27B"></i>Progresse</span><span><i style="background:#E2A23B"></i>Stagne</span><span><i style="background:#DE4B4B"></i>À travailler</span></div></div>
   </section>
-  ${(() => { const a = coachAlerts().filter(x => x.lvl === "warn"); return a.length ? `<a class="card pad homealert" href="#/coach"><div class="eyebrow">Coach · ${a.length} alerte${a.length > 1 ? "s" : ""}</div>${a.slice(0, 2).map(x => `<p><b>${esc(x.t)}</b> — ${esc(x.m.length > 110 ? x.m.slice(0, 108) + "…" : x.m)}</p>`).join("")}</a>` : ""; })()}
-  ${!notifCfg().on && !DB.settings.notifAsked ? `<div class="card pad nprompt"><div><b>Rappels</b><p>Trois messages par jour au plus : repas oublié, séance restée ouverte, record à portée.</p></div><div class="btns row"><a class="btn pri sm" href="#/reglages/rappels">Les activer</a><button class="btn ghost sm" data-act="notif-later">Plus tard</button></div></div>` : ""}
+  ${alerts.length ? `<a class="hcont halert" href="#/coach"><span><b>Coach, ${alerts.length} alerte${alerts.length > 1 ? "s" : ""}</b><small>${esc(alerts[0].t)}${alerts[0].m ? " : " + esc(alerts[0].m.length > 90 ? alerts[0].m.slice(0, 88) + "…" : alerts[0].m) : ""}</small></span><em>Voir</em></a>` : ""}
+  <section class="hsec">
+    <span class="hk">${evening ? "Ce soir" : "Aujourd'hui"}</span>
+    <h2 class="hbigt">Séance ${s}</h2>
+    <p class="hp">${esc(S.focus.replace(/ · /g, ", "))}. ${allEx.length} exercices, environ 55 minutes.</p>
+    <div class="hexos">${allEx.map(e => { const ch = formeAdj(coach(e.id), e), k = e.type === "time" ? null : ch && ch.kg != null ? ch.kg : todayKg(e);
+      return `<span>${esc(e.nom)}<sup class="${ch && ch.up ? "up" : ""}">${e.type === "time" ? esc(repTxt(e)) : k != null ? fmtKg(k) + " kg" : e.series + " × " + esc(repTxt(e))}</sup></span>`; }).join("")}</div>
+    <div class="hcta"><button class="hgo" data-act="start" data-s="${s}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor"/></svg>Commencer</button>
+      <button class="hbtn" data-act="other-ses">Autre séance</button></div>
+    <div class="hquick">
+      <label class="hq">${I.camera}<span>Photo du repas</span><input type="file" accept="image/*" id="nu-photo" class="sr"></label>
+      <button type="button" class="hq" data-act="qw-open">${I.scale || I.chart}<span>Pesée</span></button>
+      <button type="button" class="hq" data-act="water" data-d="${isoDay()}" data-n="${waterOf(isoDay()) + 1}">${GLASS}<span>Eau${waterOf(isoDay()) ? `, ${waterOf(isoDay())} verre${waterOf(isoDay()) > 1 ? "s" : ""}` : ""}</span></button>
+    </div>
+  </section>
+  <section class="hsec">
+    <h2 class="hh">Ta forme du jour</h2>
+    <div class="hforme" role="radiogroup" aria-label="Forme du jour">${FORMES.map((f, i) => { const on = fset && fv === i;
+      return `<button type="button" role="radio" aria-checked="${on}" class="${on ? "on" : ""}" style="--fc:${f.c}" data-act="forme" data-v="${i}"><span class="fo"><i></i></span><span class="fl">${f.l}</span></button>`; }).join("")}</div>
+    <p class="hp hft">${fset ? FORMES[fv].t : "Touche ce qui te ressemble aujourd'hui : le coach ajuste les charges proposées."}</p>
+  </section>
   ${weighCard()}
-  ${weightCardHome()}
-  <div class="sec-title"><h2 class="disp">Cette semaine</h2>${syncBadge()}</div>
-  ${weekBar(thisWeek)}
-  <div class="tiles">
-    <div class="tile"><b data-n="${thisWeek.length}">${thisWeek.length}<span class="dim">/3</span></b><small>séances cette semaine</small></div>
-    <div class="tile"><b data-n="${ws.length}">${ws.length}</b><small>séances terminées au total</small></div>
-    <div class="tile"><b>${weekVol ? fmtVol(weekVol).replace(" ", "<small style='display:inline;font-size:14px'> ") + "</small>" : "0"}</b><small>volume soulevé</small></div>
-  </div>
-  <div class="sec-title"><h2 class="disp">Dernières perfs</h2>${last ? `<span class="mut" style="font-size:13px">${esc(fmtDay(last.date))}</span>` : ""}</div>
-  ${lastHTML}`;
+  ${weight}
+  <section class="hsec hweek">
+    <span class="hk">Cette semaine ${syncBadge()}</span>
+    <h2 class="hbigt hbigt2">${n3} sur 3</h2>
+    <p class="hp">${weekTxt}${weekVol ? ` ${volTxt(weekVol).replace(/^./, c => c.toUpperCase())}.` : ""}</p>
+    <div id="bellstage" data-done="${n3}"></div>
+    <div class="hdays">${DOW.map((l, i) => `<span class="${i === todayI ? "now" : ""}">${l}<i class="${wdays.has(i) ? "on" : ""}"></i></span>`).join("")}</div>
+  </section>
+  ${perf}
+  ${!notifCfg().on && !DB.settings.notifAsked ? `<div class="hcont nprompt2"><span><b>Rappels</b><small>Trois messages par jour au plus : repas oublié, séance restée ouverte, record à portée.</small></span><a class="hbtn sm" href="#/reglages/rappels">Activer</a><button class="hbtn sm ghost" data-act="notif-later">Plus tard</button></div>` : ""}
+  <p class="hcredit">${ws.length} séance${ws.length > 1 ? "s" : ""} terminée${ws.length > 1 ? "s" : ""} au total. Corps : planches react-native-body-highlighter (MIT).</p>
+  </div>`;
+}
+/* Animations à l'entrée dans le champ (arc du poids, courbe de la dernière séance). */
+function homeSeen() {
+  const els = $$(".hm [data-anim]"); if (!els.length) return;
+  if (!("IntersectionObserver" in window) || calm()) { els.forEach(e => e.classList.add("seen")); return; }
+  const io = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add("seen"); io.unobserve(x.target); } }), { threshold: 0.35 });
+  els.forEach(e => io.observe(e));
 }
 
 /* Séance restée ouverte : on propose de la clore à l'heure de la dernière série. */
@@ -2879,13 +3031,13 @@ function render(keepScroll) {
   alertCache = null;
   $("#nav").innerHTML = navHTML(navKey);
   document.body.classList.toggle("dark", r.name === "wk" && !!DB.draft);
-  document.body.dataset.tab = r.name === "wk" ? "wk" : r.name === "set" ? "home" : navKey;
+  document.body.dataset.tab = r.name === "wk" ? "wk" : r.name === "set" ? "set" : navKey;
   if (keepScroll !== true) { view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter"); clearTimeout(enterT); enterT = setTimeout(() => view.classList.remove("enter"), 900); countUp(view); }
-  mountRig(); protFx();
+  mountRig(); protFx(); mountHome(); homeSeen();
   for (const x of $$("[data-nt]")) x.onchange = () => { const N = notifCfg(); N.times = [...N.times]; N.times[+x.dataset.nt] = x.value; N.times = [...new Set(N.times)].sort(); DB.settings.notif = N; profileTouch(); toast("Heures enregistrées ✓"); render(true); };
   for (const x of $$("[data-nk]")) x.onchange = () => { const N = notifCfg(); N.kinds = { ...N.kinds, [x.dataset.nk]: x.checked }; DB.settings.notif = N; profileTouch(); };
   if (r.name === "set" && r.sub === "rappels" && keepScroll !== true) setTimeout(() => { const n = $("#rappels"); if (n) n.scrollIntoView({ block: "start" }); }, 30);
-  const tc = $('meta[name="theme-color"]'); if (tc) tc.content = r.name === "wk" && DB.draft ? "#23272B" : "#E3E5E2";
+  const tc = $('meta[name="theme-color"]'); if (tc) tc.content = r.name === "wk" && DB.draft ? "#23272B" : r.name === "home" ? "#0B0C12" : "#E3E5E2";
   if (r.name !== "edit" && DB.editBuf) { DB.editBuf = null; save(); }
   clearInterval(clockT);
   if (r.name === "wk" && DB.draft) { const tick = () => { const c = $("#clock"); if (!c) return; const m = Math.floor((Date.now() - new Date(DB.draft.startedAt)) / 60000); c.textContent = m < 60 ? m + " min" : Math.floor(m / 60) + " h " + pad2(m % 60); }; tick(); clockT = setInterval(tick, 20000); }
@@ -2946,7 +3098,10 @@ function handleAct(ev) {
     case "year-open": yearOpen(); break;
     case "weigh-later": DB.settings.weighSkip = isoDay(); saveNow(); render(true); break;
     case "wfixwaist": { const odd = wgLive().filter(x => waistOdd(x.waist)); for (const x of odd) { x.waist = null; markDirty(x); } saveNow(); render(true); toast(`${odd.length} tour${odd.length > 1 ? "s" : ""} de taille effacé${odd.length > 1 ? "s" : ""} ✓`); break; }
-    case "forme": { DB.settings.forme = { d: isoDay(), v: +el.dataset.v }; saveNow(); render(true); break; }
+    case "forme": { const v = +el.dataset.v; DB.settings.forme = { d: isoDay(), v }; saveNow(); siriFx(v); buzz([10, 30, 14]); render(true); break; }
+    case "pose": { HB.pose = el.dataset.v; if (HB.ctl) HB.ctl.setPose(HB.pose); $$(".hseg button").forEach(b => { const on = b.dataset.v === HB.pose; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); }); buzz(6); break; }
+    case "other-ses": sheet(`<h2 class="disp">Autre séance</h2><p class="mut">La séance proposée suit l'ordre A, B, C. Tu peux en choisir une autre aujourd'hui.</p>
+      <div class="btns">${ORDER.filter(k => k !== todaySession()).map(k => `<button class="btn sec" data-act="start" data-s="${k}">Séance ${k}<small style="font-weight:500;margin-left:8px;opacity:.7">${esc(SES[k].focus.replace(/ · /g, ", "))}</small></button>`).join("")}<button class="btn sec" data-act="start" data-s="L">Séance libre</button><button class="btn ghost" data-close>Annuler</button></div>`); break;
     case "checkall": {
       const w2 = DB.draft; let bad = 0;
       for (const id in w2.entries) for (const s of w2.entries[id].sets) if (!s.done && (s.kg !== "" || s.reps !== "")) { if (validSet(exOf(id), s)) bad++; else s.done = true; }

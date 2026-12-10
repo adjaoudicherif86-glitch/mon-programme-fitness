@@ -55,6 +55,17 @@ Adresse de l'appli : **https://adjaoudicherif86-glitch.github.io/mon-programme-f
 5. **Branch** : choisis `main`, puis le dossier **`/docs`**, puis **Save**.
 6. Attends 1 à 3 minutes, recharge la page **Settings → Pages** : un cadre affiche « Your site is live at… ». Clique sur le lien.
 
+## Nouveautés V9 (nouvel accueil)
+
+- Nouvelle charte de l'accueil : fond nuit, typographies Unbounded (titres, chiffres) et Inter (texte), auto-hébergées. Les autres onglets suivront.
+- Ouverture animée au lancement : le mot FONTE se monte lettre par lettre, le O est un disque qui tourne, un reflet passe.
+- Corps anatomique en relief à la place des mini-jeux : les planches anatomiques des exercices montées en 3D (three.js), corps en verre, chaque muscle coloré en entier selon ta progression sur 14 jours (vert : progresse, orange : stagne, rouge : pas assez travaillé), avec la charge récente et l'évolution à côté. Positions En l'air, Face, Dos ; on le fait tourner du doigt (glisser fort le retourne).
+- Séance du soir en grand, exercices et charges conseillées à la suite, « Commencer » et « Autre séance ».
+- Forme du jour à 4 niveaux (Fatigué, Normal, En forme, Au top) : un contour lumineux fait le tour de l'écran dans la couleur choisie. « Au top » propose de monter d'un cran.
+- Poids : chiffre qui défile et arc de progression jusqu'à l'objectif.
+- Cette semaine : un vrai haltère en fonte tombe au sol pour chaque séance faite.
+- Dernière séance : une seule courbe, chaque exercice comparé à ton record (points verts : records battus).
+
 ## Nouveautés V8.3
 
 - Séance : fin automatique. Chaque série validée garde son heure ; une séance oubliée ouverte est enregistrée à l'heure de la dernière série (carte « Séance B finie à 12 h 45 ? » sur l'accueil), avec sa vraie durée. Les anciennes durées aberrantes ne sont plus affichées.
